@@ -3,7 +3,7 @@ import SwiftUI
 /// Ссылка, а не замыкание: замыкание создаётся заново на каждом проходе body
 /// главного окна, и таблица книг пересчитывалась бы при каждом клике по книге.
 final class ExportAction {
-    var perform: () -> Void = {}
+    var perform: (ExportFormat) -> Void = { _ in }
     var isAvailable: () -> Bool = { true }
 }
 

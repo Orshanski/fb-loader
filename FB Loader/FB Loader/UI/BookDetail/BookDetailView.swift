@@ -96,7 +96,21 @@ struct BookDetailView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+
+            if let edition {
+                Text(edition)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .textSelection(.enabled)
+            }
         }
+    }
+
+    private var edition: String? {
+        let parts = [info?.publisher, info?.publishYear, info?.isbn.map { "ISBN \($0)" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var metaInline: String {
@@ -184,9 +198,7 @@ struct BookDetailView: View {
     }
 
     private func translatorsString(_ triples: [INPAuthorParser.Triple]) -> String {
-        triples
-            .map { [$0.lastName, $0.firstName, $0.middleName].filter { !$0.isEmpty }.joined(separator: " ") }
-            .joined(separator: ", ")
+        triples.map(\.displayName).joined(separator: ", ")
     }
 
     // MARK: - Annotation

@@ -6,6 +6,9 @@ struct FB2BookInfo {
     let dateWritten: String?
     let translators: [INPAuthorParser.Triple]
     let coverImageData: Data?
+    let publisher: String?
+    let publishYear: String?
+    let isbn: String?
 }
 
 /// Takes the whole file: XMLParser sees only the prefix up to `</description>`,
@@ -66,15 +69,16 @@ nonisolated enum FB2DescriptionParser {
 
     private static func info(_ d: FB2Delegate, cover: Data?) -> FB2BookInfo {
         FB2BookInfo(bookTitle: d.bookTitle, annotation: d.annotation, dateWritten: d.dateWritten,
-                    translators: d.translators, coverImageData: cover)
+                    translators: d.translators, coverImageData: cover,
+                    publisher: d.publisher, publishYear: d.publishYear, isbn: d.isbn)
     }
 
-    private static func isUTF16(_ data: Data) -> Bool {
+    static func isUTF16(_ data: Data) -> Bool {
         data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
             || data.starts(with: [0x3C, 0x00]) || data.starts(with: [0x00, 0x3C])
     }
 
-    private static func declaredEncoding(_ data: Data) -> String.Encoding {
+    static func declaredEncoding(_ data: Data) -> String.Encoding {
         let head = String(decoding: data.prefix(256).map { $0 < 0x80 ? $0 : 0x3F }, as: UTF8.self)
         guard head.contains("<?xml"),
               let m = head.firstMatch(of: /encoding\s*=\s*["']([^"']+)["']/) else { return .utf8 }
@@ -140,12 +144,12 @@ nonisolated enum FB2DescriptionParser {
         return nil
     }
 
-    private static func nameMatches(_ name: Data, _ local: String) -> Bool {
+    static func nameMatches(_ name: Data, _ local: String) -> Bool {
         let s = String(decoding: name, as: UTF8.self)
         return s == local || s.hasSuffix(":" + local)
     }
 
-    private static func coverBinary(id: String, encoding: String.Encoding, in data: Data, after start: Data.Index) -> Data? {
+    static func coverBinary(id: String, encoding: String.Encoding, in data: Data, after start: Data.Index) -> Data? {
         var pos = start
         while let nameEnd = openingTag("binary", in: data, from: pos) {
             pos = nameEnd
@@ -216,7 +220,7 @@ nonisolated enum FB2DescriptionParser {
         }
     }
 
-    private static func decodeBase64(_ raw: Data) -> Data? {
+    static func decodeBase64(_ raw: Data) -> Data? {
         let cleaned = Data(raw.filter { !isXMLSpace($0) })
         guard !cleaned.isEmpty else { return nil }
         // Like Python's b64decode in librarium-py: stray characters are dropped, not fatal.
@@ -237,7 +241,7 @@ nonisolated enum FB2DescriptionParser {
 
 /// Owned by a single `parse(data:)` call and never escapes, hence not Sendable.
 private nonisolated final class FB2Delegate: NSObject, XMLParserDelegate {
-    private enum Section { case none, titleInfo, author, translator, annotation, coverpage, binary }
+    private enum Section { case none, titleInfo, author, translator, annotation, coverpage, publishInfo, binary }
     private var section: Section = .none
     private var inDescription = false
     private var currentBinaryID: String?
@@ -249,6 +253,9 @@ private nonisolated final class FB2Delegate: NSObject, XMLParserDelegate {
     var dateWritten: String?
     var translators: [INPAuthorParser.Triple] = []
     var coverHref: String?
+    var publisher: String?
+    var publishYear: String?
+    var isbn: String?
     var binariesByID: [String: String] = [:]
 
     private static let xlinkURI = "http://www.w3.org/1999/xlink"
@@ -281,6 +288,7 @@ private nonisolated final class FB2Delegate: NSObject, XMLParserDelegate {
         }
         switch n {
         case "title-info": section = .titleInfo
+        case "publish-info": section = .publishInfo
         case "author" where section == .titleInfo: section = .author
         case "translator" where section == .titleInfo:
             section = .translator
@@ -292,7 +300,7 @@ private nonisolated final class FB2Delegate: NSObject, XMLParserDelegate {
         case "coverpage" where section == .titleInfo: section = .coverpage
         case "image" where section == .coverpage:
             if coverHref == nil { coverHref = xlinkHref(attributeDict) }
-        case "first-name", "last-name", "middle-name", "book-title", "date":
+        case "first-name", "last-name", "middle-name", "book-title", "date", "publisher", "year", "isbn":
             currentTextField = ""
             inSmallField = true
         case "p" where section == .annotation:
@@ -345,7 +353,7 @@ private nonisolated final class FB2Delegate: NSObject, XMLParserDelegate {
         case "binary":
             if let id = currentBinaryID { binariesByID[id] = currentBinaryBuffer }
             section = .none
-        case "first-name", "last-name", "middle-name", "book-title", "date":
+        case "first-name", "last-name", "middle-name", "book-title", "date", "publisher", "year", "isbn":
             let value = currentTextField.trimmingCharacters(in: .whitespacesAndNewlines)
             inSmallField = false
             switch (section, n) {
@@ -354,6 +362,9 @@ private nonisolated final class FB2Delegate: NSObject, XMLParserDelegate {
             case (.translator, "first-name"): translatorBuilder.first = value
             case (.translator, "last-name"): translatorBuilder.last = value
             case (.translator, "middle-name"): translatorBuilder.middle = value
+            case (.publishInfo, "publisher"): publisher = value.isEmpty ? nil : value
+            case (.publishInfo, "year"): publishYear = value.isEmpty ? nil : value
+            case (.publishInfo, "isbn"): isbn = value.isEmpty ? nil : value
             default: break
             }
         case "translator":
@@ -375,6 +386,7 @@ private nonisolated final class FB2Delegate: NSObject, XMLParserDelegate {
                 section = .titleInfo
             }
         case "title-info" where section == .titleInfo: section = .none
+        case "publish-info" where section == .publishInfo: section = .none
         case "description": inDescription = false
         default:
             if section == .annotation { inAnnotationDepth -= 1 }

@@ -96,7 +96,7 @@ struct SearchWindowView: View {
             } else {
                 SearchResultListView(
                     coord: coord, library: library, results: r, exportSession: exportSession,
-                    onRequestExport: { Task { await startExport() } }
+                    onRequestExport: { format in Task { await startExport(format: format) } }
                 )
             }
         } else {
@@ -131,12 +131,12 @@ struct SearchWindowView: View {
     }
 
     @MainActor
-    private func startExport() async {
+    private func startExport(format: ExportFormat) async {
         let coord = coord
         await exportSession.start(ExportRequest(
             libids: coord.checkedBookLibids, library: library,
             selectedAuthorID: nil, selectedSeriesID: nil,
-            format: .fb2, origin: .search,
+            format: format, origin: .search,
             uncheck: { _ = coord.checkedBookLibids.remove($0) }))
     }
 }

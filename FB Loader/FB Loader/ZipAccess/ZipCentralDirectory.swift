@@ -53,7 +53,7 @@ nonisolated enum ZipCentralDirectory {
         try handle.seek(toOffset: fileSize - scanWindow)
         let tail = try readExactly(handle, Int(scanWindow), url)
 
-        guard let eocdOffset = findLastSignature(in: tail, sig: 0x06054b50, recordSize: 22) else {
+        guard let eocdOffset = findLastSignature(in: tail, sig: ZipFormat.endOfDirectorySignature, recordSize: 22) else {
             throw ZipError.eocdNotFound(url)
         }
 
@@ -82,7 +82,7 @@ nonisolated enum ZipCentralDirectory {
                 try handle.seek(toOffset: eocdAbsOffset - 20)
                 loc = try readExactly(handle, 20, url)
             }
-            guard loc.count == 20, readU32(loc, 0) == 0x07064b50 else {
+            guard loc.count == 20, readU32(loc, 0) == ZipFormat.zip64LocatorSignature else {
                 // Ровно 65535 записей без ZIP64 — законный архив.
                 guard cdOffset64 != 0xFFFF_FFFF, cdSize64 != 0xFFFF_FFFF else {
                     throw ZipError.truncated(url)
@@ -97,7 +97,7 @@ nonisolated enum ZipCentralDirectory {
             try handle.seek(toOffset: zip64EocdOffset)
             // ZIP64 EOCD record starts with sig 0x06064b50, fixed 56-byte head.
             let z64 = try readExactly(handle, 56, url)
-            guard readU32(z64, 0) == 0x06064b50 else {
+            guard readU32(z64, 0) == ZipFormat.zip64EndOfDirectorySignature else {
                 throw ZipError.truncated(url)
             }
             totalEntries64 = readU64(z64, 32)
@@ -134,7 +134,7 @@ nonisolated enum ZipCentralDirectory {
             //  +32  file comment length     2
             //  +42  local header offset     4
             //  +46  file name
-            guard readU32(cd, p) == 0x02014b50 else {
+            guard readU32(cd, p) == ZipFormat.centralHeaderSignature else {
                 // В хвосте допустима digital signature (APPNOTE 4.3.13); посреди — битый каталог.
                 if UInt64(entries.count) >= totalEntries64 { break }
                 throw ZipError.truncated(url)
@@ -223,7 +223,7 @@ nonisolated enum ZipCentralDirectory {
         }
         try handle.seek(toOffset: entry.localHeaderOffset)
         let lhead = try readExactly(handle, 30, url)
-        guard readU32(lhead, 0) == 0x04034b50 else {
+        guard readU32(lhead, 0) == ZipFormat.localHeaderSignature else {
             throw ZipError.truncated(url)
         }
         let nameLen = UInt64(readU16(lhead, 26))
@@ -238,9 +238,9 @@ nonisolated enum ZipCentralDirectory {
 
         let data: Data
         switch entry.compressionMethod {
-        case 0:
+        case ZipFormat.stored:
             data = compressed
-        case 8:
+        case ZipFormat.deflated:
             // Raw DEFLATE — no zlib wrapper. Apple's Compression framework
             // calls this `COMPRESSION_ZLIB`.
             data = try inflate(deflate: compressed,

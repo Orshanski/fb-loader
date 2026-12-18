@@ -5,7 +5,7 @@ struct SearchResultListView: View {
     let library: Library
     let results: SearchResults
     let exportSession: ExportSession
-    let onRequestExport: () -> Void
+    let onRequestExport: (ExportFormat) -> Void
 
     var body: some View {
         ScrollView {

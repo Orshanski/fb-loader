@@ -66,7 +66,7 @@ final class ExportSessionTests {
         return ExportSession(
             userPaths: paths,
             chooseFolder: { initial in h.chooseCalls.append(initial); return h.chosen },
-            makeConverter: { format in h.madeFormats.append(format); return h.marker },
+            makeConverter: { format, _ in h.madeFormats.append(format); return h.marker },
             run: { items, root, progress, converter, onExported in
                 h.runCalls.append(RunCall(items: items, root: root, progress: progress,
                                           converter: converter, onExported: onExported))

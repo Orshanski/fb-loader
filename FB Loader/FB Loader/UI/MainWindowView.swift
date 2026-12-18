@@ -58,7 +58,7 @@ struct MainWindowView: View {
         }
         .opacity(layoutReady ? 1 : 0)
         .onAppear {
-            exportAction.perform = { Task { await startExport() } }
+            exportAction.perform = { format in Task { await startExport(format: format) } }
             exportAction.isAvailable = { !state.exportSession.isBusy }
         }
         .task {
@@ -130,7 +130,7 @@ struct MainWindowView: View {
         return CGSize(width: 1100, height: 800)
     }
 
-    private func startExport() async {
+    private func startExport(format: ExportFormat) async {
         let authorID: Int32?
         if case .authors(let id) = state.sidebar { authorID = id } else { authorID = nil }
         let seriesID: Int32?
@@ -139,7 +139,7 @@ struct MainWindowView: View {
         await state.exportSession.start(ExportRequest(
             libids: state.checkedBookLibids, library: library,
             selectedAuthorID: authorID, selectedSeriesID: seriesID,
-            format: .fb2, origin: .main,
+            format: format, origin: .main,
             uncheck: { _ = state.checkedBookLibids.remove($0) }))
     }
 }

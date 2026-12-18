@@ -3,6 +3,9 @@ import Foundation
 nonisolated struct ExportFormat: Hashable, Sendable {
     let fileExtension: String
     static let fb2 = ExportFormat(fileExtension: "fb2")
+    static let epub = ExportFormat(fileExtension: "epub")
+    /// Форматы меню выгрузки, по порядку.
+    static let all: [ExportFormat] = [.fb2, .epub]
 }
 
 nonisolated protocol ExportConverter: Sendable {
@@ -21,8 +24,11 @@ nonisolated struct ExportConversionError: Error, Equatable {
 }
 
 nonisolated enum ExportConverters {
-    static func make(_ format: ExportFormat) -> any ExportConverter {
-        precondition(format == .fb2, "UI не должен запрашивать формат без конвертера")
-        return PassthroughConverter()
+    static func make(_ format: ExportFormat, library: Library) -> any ExportConverter {
+        switch format {
+        case .fb2: PassthroughConverter()
+        case .epub: EPUBConverter(library: library)
+        default: preconditionFailure("UI не должен запрашивать формат без конвертера")
+        }
     }
 }
