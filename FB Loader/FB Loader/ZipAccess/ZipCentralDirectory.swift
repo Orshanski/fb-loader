@@ -49,7 +49,7 @@ nonisolated enum ZipCentralDirectory {
         guard fileSize >= ZipFormat.endOfDirectorySize else { throw ZipError.eocdNotFound(url) }
         // EOCD sits at the end, after an optional comment of up to 65535 bytes: read that window plus the
         // 22-byte header and scan back for 0x06054b50.
-        let scanWindow: UInt64 = min(fileSize, 65557)
+        let scanWindow: UInt64 = min(fileSize, UInt64(Int(UInt16.max) + ZipFormat.endOfDirectorySize))
         try handle.seek(toOffset: fileSize - scanWindow)
         let tail = try readExactly(handle, Int(scanWindow), url)
 
