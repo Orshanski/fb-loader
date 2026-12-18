@@ -3,12 +3,19 @@
 /// Убрано то, что выбирает читатель: шрифт, кегль, междустрочие, выравнивание, отбивка абзацев, цвета (приглушённое —
 /// прозрачностью 0.62, как в пробе); служебные метки вёрстки движка (--reader-gap) и списки — их в FB2 нет.
 nonisolated enum EPUBStyle {
-    /// Класс обёртки, которую конвертер ставит вокруг заголовка и следующего блока и вокруг краёв строфы.
+    /// Класс обёртки, которую конвертер ставит вокруг блока из wrappedWithNext и следующего и вокруг краёв строфы.
     static let keepTogetherClass = "keep"
     /// Класс блока, с которого движок начинает новую страницу (секция движка), — кроме первого в файле.
     static let pageStartClass = "page-start"
     /// Собственная высота картинки в строке — в её стиле; значок ли она, стиль решает при показе.
     static let naturalHeightVariable = "--natural-height"
+
+    /// Блоки, которые не отрываются от следующего (PageBreakJoints.keepWithNext): по списку ставятся и
+    /// `break-after: avoid`, и обёртки.
+    static let keptWithNext: [ReaderRole] = [.heading, .tableHead, .subtitle, .stanzaTitle, .picture]
+    /// Шапка таблицы — строка `tr`, обёртку вокруг неё XHTML не допускает: её держат только стиль и `break-inside` таблицы.
+    static let wrappedWithNext = keptWithNext.filter { $0 != .tableHead }
+    private static let keptWithNextSelector = keptWithNext.map { "." + $0.className }.joined(separator: ", ")
 
     static let css = """
     @namespace epub "http://www.idpf.org/2007/ops";
@@ -93,7 +100,7 @@ nonisolated enum EPUBStyle {
     .reader-data-table td, .reader-data-table th { padding: .25em; }
 
     .\(pageStartClass) { break-before: page; page-break-before: always; -webkit-column-break-before: always; }
-    .reader-heading, .reader-table-head, .reader-subtitle, .reader-stanza-title {
+    \(keptWithNextSelector) {
         break-after: avoid; page-break-after: avoid; -webkit-column-break-after: avoid;
         break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
     }
@@ -102,7 +109,6 @@ nonisolated enum EPUBStyle {
         break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
     }
     .reader-paragraph { orphans: 2; widows: 2; }
-    .reader-picture { break-after: avoid; page-break-after: avoid; -webkit-column-break-after: avoid; }
     .reader-picture + .reader-paragraph { orphans: 3; }
     """
 }

@@ -192,8 +192,8 @@ nonisolated final class EPUBText {
 
     // MARK: - Разрывы страниц
 
-    /// Обёртки «не рвать внутри» там, где правило движка держит блоки вместе: заголовок со следующим блоком
-    /// (PageBreakJoints.keepWithNext) и по два стиха у краёв строфы (keepVerses, `orphans`/`widows` строфы — 2).
+    /// Обёртки «не рвать внутри» там, где правило движка держит блоки вместе: блок из EPUBStyle.wrappedWithNext со
+    /// следующим и по два стиха у краёв строфы (keepVerses, `orphans`/`widows` строфы — 2).
     private func keepTogether(in root: Element) throws {
         for stanza in try root.getElementsByClass(ReaderRole.stanza.className).array() {
             let verses = stanza.children().array().filter { $0.hasClass(ReaderRole.verse.className) }
@@ -222,7 +222,7 @@ nonisolated final class EPUBText {
     }
 
     private static func keepsWithNext(_ element: Element) -> Bool {
-        [ReaderRole.heading, .subtitle, .stanzaTitle].contains { element.hasClass($0.className) }
+        EPUBStyle.wrappedWithNext.contains { element.hasClass($0.className) }
     }
 
     /// Раздел целиком в обёртку не идёт: его заголовок держится со своим текстом сам.
