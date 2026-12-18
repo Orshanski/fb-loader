@@ -118,8 +118,8 @@ nonisolated enum EPUBPackage {
     }
 
     /// Оглавление со всей вложенностью; `entries` — плоские, глубина-сначала.
-    /// Пункт без видимой подписи EPUB не допускает (epubcheck RSC-005): его нет, вложенные встают на его место
-    /// (решение 4 спеки). У FB2Book.buildToc ответ на тот же вопрос другой — пустой верхний пункт уходит вместе с
+    /// Пункт с пустой подписью EPUB не допускает (epubcheck RSC-005): его нет, вложенные встают на его место
+    /// (решение 4 спеки). Пустота мерится как в FB2Book.buildToc: подпись из одних невидимых знаков epubcheck пропускает. У FB2Book.buildToc ответ на тот же вопрос другой — пустой верхний пункт уходит вместе с
     /// вложенными: от верхнего уровня там зависит деление на файлы, а здесь — только правило формата.
     static func navDocument(entries: [NavEntry], title: String, language: String) throws -> Data {
         let root = try EPUBXML.element("ol")
@@ -128,7 +128,7 @@ nonisolated enum EPUBPackage {
         var dropped: [Int] = []
         for entry in entries {
             while let last = dropped.last, last >= entry.depth { dropped.removeLast() }
-            if VisibleMarkup.isBlank(text: entry.label) {
+            if entry.label.isEmpty {
                 dropped.append(entry.depth)
                 continue
             }
