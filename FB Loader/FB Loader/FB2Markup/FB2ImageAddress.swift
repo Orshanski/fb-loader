@@ -1,4 +1,4 @@
-// Копия ReaderEngine 1945ca1: Sources/FB2/FB2ImageAddress.swift.
+// Копия ReaderEngine 1945ca1: Sources/FB2/FB2ImageAddress.swift; опознаватель из адреса — FB2DescriptionParser.targetID.
 import Foundation
 
 /// Адрес картинки внутри книги. Тело картинки в разметку не встраивается: книга живёт в памяти,
@@ -19,7 +19,7 @@ nonisolated public enum FB2ImageAddress {
 
     static func address(href: String?, hasAttachment: (String) -> Bool) -> String {
         guard let href, !href.isEmpty else { return "data:," }
-        let id = FB2Links.targetID(href: href)
+        let id = FB2DescriptionParser.targetID(href: href)
         // Вложения нет — остаётся адрес из книги. Он может оказаться внешним: такие адреса
         // приложение не загружает, место картинки будет пустым.
         guard hasAttachment(id) else { return href }

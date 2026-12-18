@@ -1,6 +1,6 @@
 // Копия ReaderEngine 1945ca1: Sources/FB2/FB2Book.swift; убраны сведения о книге (FB2Metadata, FB2MetadataReader),
 // секция-обложка и её пункт оглавления, места чтения (textPlaces, sourceText), список непонятой разметки и счёт для
-// страниц читалки у секции. Секции нумеруются с нуля.
+// страниц читалки у секции. Секции нумеруются с нуля. Опознаватель из адреса — FB2DescriptionParser.targetID.
 import Foundation
 import SwiftSoup
 
@@ -70,7 +70,7 @@ nonisolated final class FB2Book {
 
     /// Секция и опознаватель, на который ведёт ссылка; он есть и в служебном теле, и в тексте — ведёт в служебное.
     func target(forHref href: String) -> (section: Int, anchor: String?)? {
-        let id = FB2Links.targetID(href: href)
+        let id = FB2DescriptionParser.targetID(href: href)
         let holding = sections.filter { $0.ids.contains(id) }
         let auxiliary = FB2Links.auxiliaryID(href: href, among: chunks.auxiliaryIDs).flatMap { _ in holding.first { !$0.isLinear } }
         return (auxiliary ?? holding.first).map { ($0.index, id) }

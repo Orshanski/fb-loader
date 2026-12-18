@@ -34,7 +34,7 @@ nonisolated enum FB2DescriptionParser {
                 continue
             }
             var cover: Data?
-            if let href = delegate.coverHref?.trimmingCharacters(in: .init(charactersIn: "#")) {
+            if let href = delegate.coverHref.map(targetID(href:)) {
                 cover = coverBinary(id: href, encoding: encoding, in: data, after: end.upperBound)
                     ?? delegate.binariesByID[href].flatMap { decodeBase64(Data($0.utf8)) }
                 // Non-ASCII ids may be spelled in ways the byte search misses.
@@ -50,11 +50,16 @@ nonisolated enum FB2DescriptionParser {
     private static func parseFully(_ data: Data) throws -> FB2BookInfo {
         let delegate = try run(data)
         var cover: Data?
-        if let href = delegate.coverHref?.trimmingCharacters(in: .init(charactersIn: "#")),
+        if let href = delegate.coverHref.map(targetID(href:)),
            let b64 = delegate.binariesByID[href] {
             cover = decodeBase64(Data(b64.utf8))
         }
         return info(delegate, cover: cover)
+    }
+
+    /// Опознаватель вложения или раздела, на который ведёт ссылка внутри книги.
+    static func targetID(href: String) -> String {
+        href.trimmingCharacters(in: .init(charactersIn: "#"))
     }
 
     private static func run(_ data: Data) throws -> FB2Delegate {
