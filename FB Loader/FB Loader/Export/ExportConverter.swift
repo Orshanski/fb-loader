@@ -9,7 +9,7 @@ nonisolated struct ExportFormat: Hashable, Sendable {
 }
 
 nonisolated protocol ExportConverter: Sendable {
-    /// Обязан реагировать на отмену задачи (прервать работу, в т. ч. внешний процесс).
+    /// Обязан реагировать на отмену задачи.
     @concurrent func convert(_ fb2: Data, book: Book) async throws -> Data
 }
 

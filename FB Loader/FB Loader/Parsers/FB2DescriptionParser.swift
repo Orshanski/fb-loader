@@ -261,7 +261,6 @@ private nonisolated final class FB2Delegate: NSObject, XMLParserDelegate {
     var isbn: String?
     var binariesByID: [String: String] = [:]
 
-    /// An empty field reads as no field: the card and EPUB both rely on nil.
     private static func field(_ value: String) -> String? {
         value.isEmpty ? nil : value
     }

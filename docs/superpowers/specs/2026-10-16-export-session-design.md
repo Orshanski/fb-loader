@@ -20,7 +20,7 @@
 | файл | что |
 |---|---|
 | `Export/ExportSession.swift` (новый) | `ExportSession`, `ExportRequest`, `ExportOrigin` |
-| `Export/ExportConverter.swift` (новый) | `ExportFormat`, `ExportConverter`, `PassthroughConverter`, `ExportConversionError`, `ExportConverters.make` |
+| `Export/ExportConverter.swift` (новый) | `ExportFormat`, `ExportConverter`, `PassthroughConverter`, `ExportConverters.make` |
 | `UI/ExportFolderPanel.swift` (новый) | `ExportFolderPanel.choose(initial:)`; обе приватные копии `NSOpenPanel.selectedDirectory` удаляются |
 | `Export/ExportPlanner.swift` | `ExportItem.archiveURL: URL` заполняется планировщиком; параметры `archivesRoot`, `format` в `plan`; лимит имени от формата |
 | `Export/ExportFailure.swift` | `Stage.conversion` |
@@ -194,19 +194,15 @@ nonisolated struct ExportFormat: Hashable, Sendable {
 }
 
 nonisolated protocol ExportConverter: Sendable {
-    /// Обязан реагировать на отмену задачи (прервать работу, в т. ч. внешний процесс).
+    /// Обязан реагировать на отмену задачи.
     @concurrent func convert(_ fb2: Data, book: Book) async throws -> Data
 }
 
 nonisolated struct PassthroughConverter: ExportConverter      // возвращает вход
 
-nonisolated struct ExportConversionError: Error, Equatable {
-    let reason: String           // по-русски, идёт в список ошибок
-    let abortsExport: Bool       // повторится на каждой книге (напр. конвертер не установлен)
-}
-
 nonisolated enum ExportConverters {
-    static func make(_ format: ExportFormat) -> any ExportConverter   // .fb2 → PassthroughConverter
+    // .epub → EPUBConverter, иначе PassthroughConverter
+    static func make(_ format: ExportFormat, library: Library) -> any ExportConverter
 }
 
 enum ExportRunner {
@@ -223,8 +219,8 @@ ExportPlanner.plan(libids:rootFolder:archivesRoot:selectedAuthorID:selectedSerie
 
 - `@concurrent` в требовании протокола: при `SWIFT_APPROACHABLE_CONCURRENCY = YES` nonisolated async
   иначе исполняется на actor'е вызывающего (main).
-- `ExportConverters.make` вызывается только с форматами, которые может запросить UI (сейчас `.fb2`);
-  иной формат — ошибка программиста.
+- `ExportConverters.make`: EPUB — конвертер EPUB, любой другой формат — FB2 как есть, без падения.
+  Форматы меню — `ExportFormat.all` (FB2, EPUB), см. [спеку EPUB](2026-12-18-fb2-epub-export-design.md).
 - `run` — единственная сигнатура runner'а, совпадает с `ExportSession.Run`.
 
 ### Планировщик
@@ -238,9 +234,9 @@ ExportPlanner.plan(libids:rootFolder:archivesRoot:selectedAuthorID:selectedSerie
 
 - Вне main actor: чтение из `item.archiveURL` → `convert` → запись результата в `item.destination`
   (`.atomic`). Конвертер файлов не пишет: ошибки записи классифицируются как раньше (`.destination`).
-- Ошибка `convert` → `ExportFailure(error, stage: .conversion)`: `ExportConversionError` → его
-  `reason`/`abortsExport`; иная ошибка → «Не удалось преобразовать книгу», без прерывания. Попадает в
-  тот же `failed` и тот же список в окне прогресса.
+- Ошибка `convert` → `ExportFailure(error, stage: .conversion)`: любая ошибка → «Не удалось
+  преобразовать книгу», без прерывания (решение 13 [спеки EPUB](2026-12-18-fb2-epub-export-design.md)).
+  Попадает в тот же `failed` и тот же список в окне прогресса.
 - Прогресс — по книгам: `done += 1` после каждой завершённой (успех или ошибка) книги.
 - Отмена кооперативная: работа над книгой идёт в отменяемой задаче; `progress.cancelled = true`
   отменяет её. `CancellationError` — не ошибка: книга не попадает в `failed`, не записывается,
@@ -282,14 +278,13 @@ ExportPlanner.plan(libids:rootFolder:archivesRoot:selectedAuthorID:selectedSerie
 |---|---|
 | `ExportRunnerTests`: `onExported` | вызван ровно для успешных libid в порядке выгрузки; не вызван для ошибок источника и назначения. Существующие проверки `progress.succeeded` переходят на записанные вызовы; helper `run` теряет `archivesRoot`/`library` |
 | `ExportRunnerTests`: результат конвертера | на диске байты конвертера по пути `.epub`; `convert` получил FB2 из архива |
-| `ExportRunnerTests`: ошибка конвертации | `ExportConversionError(reason: "X", abortsExport: false)` → в `failed` (`title`, `"X"`), следующая книга выгружена, `onExported` для упавшей не вызван |
-| `ExportRunnerTests`: прерывающая ошибка конвертации | `abortsExport: true` → `abortReason == "X"`, дальше книги не трогаются |
+| `ExportRunnerTests`: ошибка конвертации | любая ошибка → в `failed` (`title`, «Не удалось преобразовать книгу»), следующая книга выгружена, `onExported` для упавшей не вызван |
 | `ExportRunnerTests`: отмена между книгами | `cancelled = true` после книги 1 → `convert` вызван один раз, книга 2 не тронута |
 | `ExportRunnerTests`: отмена во время конвертации | `cancelled = true`, пока `convert` ждёт → `convert` получил отмену, runner вернулся, `failed` пуст, файл не записан, `onExported` не вызван |
 | `ExportPlannerTests`: формат | `Рубеж.epub`; коллизии `А.epub`, `А (2).epub`; `archiveURL` = `archivesRoot/<архив>.zip` |
 | `ExportPlannerTests`: длинное название | 101 книга с одним длинным названием, формат `epub` → у сотой суффикс « (100)», каждое имя ≤ 255 байт |
 | `ExportPlannerTests`: по умолчанию | без `format` — `.fb2`, имена как раньше; существующие вызовы получают `archivesRoot` |
-| `ExportFailureTests`: `.conversion` | `ExportConversionError` → его поля; иная ошибка → «Не удалось преобразовать книгу», не прерывает |
+| `ExportFailureTests`: `.conversion` | любая ошибка → «Не удалось преобразовать книгу», не прерывает |
 | `BooksTableCoordinatorTests.contextMenu` | при `isAvailable == false` и N > 0 — один пункт «Выгрузка ещё идёт…», неактивен |
 
 `ExportProgressTests.swift` удаляется вместе с `removingSucceeded`.
