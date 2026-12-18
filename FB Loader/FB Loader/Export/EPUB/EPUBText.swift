@@ -39,7 +39,7 @@ nonisolated final class EPUBText {
             for child in markup.getChildNodes() {
                 try holder.appendChild(child)
             }
-            if isLinear { try keepTogether(in: holder) }
+            if isLinear { try keepStanzaEdges(in: holder) }
             try body.appendChild(holder)
         }
         return body
@@ -99,12 +99,12 @@ nonisolated final class EPUBText {
             return
         case "a":
             guard try link(element) else { return }
-        case "h1", "h2", "h3", "h4":
-            try joinLines(of: element, lineTag: "p")
+        case let tag where HeadingMarkup.level(tag: tag) != nil:
+            try joinLines(of: element)
         case "p" where classes.contains(ReaderRole.stanza.className):
             _ = try element.tagName("div")
         case "header" where classes.contains(ReaderRole.stanzaTitle.className):
-            try joinLines(of: element, lineTag: "span")
+            try joinLines(of: element)
             _ = try element.tagName("p")
         case "span" where classes.contains(ReaderRole.verse.className):
             _ = try element.tagName("p")
@@ -114,7 +114,7 @@ nonisolated final class EPUBText {
             try element.removeAttr("role")
         case "section" where !isLinear && noteTargets[element.id()] != nil:
             _ = try element.tagName("aside")
-            try element.attr("epub:type", "footnote")
+            try element.attr("epub:type", EPUBStyle.footnoteType)
             try dropNumberTitle(of: element)
         default:
             break
@@ -153,9 +153,10 @@ nonisolated final class EPUBText {
         }
     }
 
-    /// Строки заголовка у движка — абзацы внутри заголовка; в XHTML так нельзя, строки идут через перевод строки.
-    private func joinLines(of element: Element, lineTag: String) throws {
-        let lines = element.children().array().filter { $0.tagName() == lineTag }
+    /// Строки заголовка у движка — абзацы внутри заголовка (кроме пустых строк, FB2Rules.titleLines и stanzaTitle);
+    /// в XHTML так нельзя, строки идут через перевод строки.
+    private func joinLines(of element: Element) throws {
+        let lines = element.children().array().filter { !EmptyLines.isBreak(tag: $0.tagName()) }
         for (offset, line) in lines.enumerated() {
             if offset > 0 { try line.before(try EPUBXML.element("br")) }
             _ = try line.tagName("span")
@@ -192,9 +193,9 @@ nonisolated final class EPUBText {
 
     // MARK: - Разрывы страниц
 
-    /// Обёртки «не рвать внутри» там, где правило движка держит блоки вместе: блок из EPUBStyle.wrappedWithNext со
-    /// следующим и по два стиха у краёв строфы (keepVerses, `orphans`/`widows` строфы — 2).
-    private func keepTogether(in root: Element) throws {
+    /// По два стиха у краёв строфы не расходятся (keepVerses движка): стихи — отдельные блоки, и `orphans`/`widows`
+    /// между блоками не действуют, поэтому края строфы обёрнуты в блок «не рвать внутри».
+    private func keepStanzaEdges(in root: Element) throws {
         for stanza in try root.getElementsByClass(ReaderRole.stanza.className).array() {
             let verses = stanza.children().array().filter { $0.hasClass(ReaderRole.verse.className) }
             if verses.count < 4 {
@@ -204,30 +205,6 @@ nonisolated final class EPUBText {
                 try wrap(Array(verses.suffix(2)))
             }
         }
-        for parent in try root.getAllElements().array() {
-            let children = parent.children().array()
-            var index = 0
-            while index < children.count {
-                guard Self.keepsWithNext(children[index]) else {
-                    index += 1
-                    continue
-                }
-                var end = index
-                while end + 1 < children.count, Self.keepsWithNext(children[end + 1]) { end += 1 }
-                if end + 1 < children.count, try !Self.holdsSections(children[end + 1]) { end += 1 }
-                if end > index { try wrap(Array(children[index...end])) }
-                index = end + 1
-            }
-        }
-    }
-
-    private static func keepsWithNext(_ element: Element) -> Bool {
-        EPUBStyle.wrappedWithNext.contains { element.hasClass($0.className) }
-    }
-
-    /// Раздел целиком в обёртку не идёт: его заголовок держится со своим текстом сам.
-    private static func holdsSections(_ element: Element) throws -> Bool {
-        try element.tagName() == "section" || !element.getElementsByTag("section").isEmpty()
     }
 
     private func wrap(_ elements: [Element]) throws {

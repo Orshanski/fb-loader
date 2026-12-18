@@ -1,8 +1,9 @@
-// Копия ReaderEngine 1945ca1: Sources/FB2/FB2Links.swift; убран isHref — его звала только проверка понятых атрибутов;
-// targetID заменён на FB2DescriptionParser.targetID.
+// Копия ReaderEngine 1945ca1: Sources/FB2/FB2Links.swift; убран isHref — его звала только проверка понятых атрибутов.
 import Foundation
 import SwiftSoup
 
+// Свои правила адреса ссылки и опознавателя из него, как в движке; у FB Loader свои (FB2DescriptionParser) —
+// расхождение осознанное, решение 1а спеки.
 nonisolated enum FB2Links {
     /// Ссылка FB2 лежит в пространстве имён xlink, а приставку файлы пишут по-разному — берём
     /// любой атрибут, чьё местное имя `href`.
@@ -18,13 +19,18 @@ nonisolated enum FB2Links {
         type == "note"
     }
 
+    static func targetID(href: String) -> String {
+        let parts = href.split(separator: "#", omittingEmptySubsequences: false)
+        return String(parts.count >= 2 ? parts[1] : parts[0])
+    }
+
     static func isNoteLink(type: String?, href: String?, auxiliaryIDs: Set<String>) -> Bool {
         isNote(type: type) || href.flatMap { auxiliaryID(href: $0, among: auxiliaryIDs) } != nil
     }
 
     /// Опознаватель в служебном теле, на который ведёт ссылка; nil — она ведёт не туда.
     static func auxiliaryID(href: String, among auxiliaryIDs: Set<String>) -> String? {
-        let id = FB2DescriptionParser.targetID(href: href)
+        let id = targetID(href: href)
         return auxiliaryIDs.contains(id) ? id : nil
     }
 

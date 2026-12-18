@@ -1,40 +1,79 @@
-// Копия ReaderEngine 1945ca1: Sources/FB2/FB2Source.swift; убраны FB2Attachment, кодировка (FB2Encoding), вырезка
-// вложений и перекодировка по кускам (SourceTextWriter.append(String)) — кодировку и вложения даёт FB2DescriptionParser.
+// Копия ReaderEngine 1945ca1: Sources/FB2/FB2Source.swift; у FB2Attachment убраны id и contentType — тип картинки
+// EPUB берёт по её байтам (EPUBPicture); абзац о формате места чтения убран: мест чтения в копии нет.
 import Foundation
 
-/// Текст файла в UTF-8 и вложения по опознавателю. Вложения остаются в тексте: они стоят после тел книги, и разбор
-/// проходит мимо них.
-nonisolated final class FB2Source {
-    let text: SourceText
+nonisolated struct FB2Attachment: Sendable {
     private let file: Data
-    private var attachments: [String: Data?] = [:]
+    private let body: Range<Int>
 
-    init(from data: Data) {
-        let utf8 = Self.utf8(of: data)
-        var writer = SourceTextWriter(capacity: utf8.count)
-        utf8.withUnsafeBytes { writer.append($0) }
-        let bytes = writer.finished()
-        text = SourceText(bytes: bytes)
-        file = Data(bytes)
+    init(file: Data, body: Range<Int>) {
+        self.file = file
+        self.body = body
     }
 
-    /// nil — вложения с таким опознавателем нет или оно пустое.
-    func attachment(id: String) -> Data? {
-        if let known = attachments[id] { return known }
-        let found = FB2DescriptionParser.coverBinary(id: id, encoding: .utf8, in: file, after: file.startIndex)
-        attachments[id] = found
-        return found
+    var data: Data {
+        // Содержимое переносится по строкам, поэтому переводы строк раскодировщику приходится прощать.
+        Data(base64Encoded: file.subdata(in: body), options: .ignoreUnknownCharacters) ?? Data()
     }
+}
 
-    /// Объявлению кодировки верит FB Loader; порядок байтов UTF-16 читает Foundation по метке.
-    private static func utf8(of data: Data) -> Data {
-        if FB2DescriptionParser.isUTF16(data) {
-            return String(data: data, encoding: .utf16).map { Data($0.utf8) } ?? data
+/// Вложения вырезаются до разбора XML: в книге они занимают почти весь файл, и разбирать их как текст незачем.
+/// В разметку они тоже не попадают — картинка адресуется ссылкой, а байты берутся по требованию.
+nonisolated struct FB2Source: Sendable {
+    let text: SourceText
+    let attachments: [String: FB2Attachment]
+
+    static func make(from data: Data) -> FB2Source {
+        let encoding = FB2Encoding.declared(in: data)
+        // Вложения ищутся по разметке, а она в однобайтовых кодировках и UTF-8 одна и та же; UTF-16 и UTF-32
+        // сначала перекодируются целиком.
+        let file = encoding.isASCIICompatible ? data : FB2Encoding.utf8(of: data, encoding: encoding)
+        let start = encoding.isASCIICompatible ? encoding.bodyStart : 0
+        let recoding = encoding.isASCIICompatible ? encoding.name.flatMap { $0 == .utf8 ? nil : $0 } : nil
+
+        let (pieces, attachments) = cutAttachments(from: file, start: start, headerEncoding: recoding ?? .utf8)
+        var text = SourceTextWriter(capacity: file.count - start)
+        if let recoding, let recoded = recode(pieces, of: file, from: recoding) {
+            for piece in recoded { text.append(piece) }
+        } else {
+            for piece in pieces { file[piece].withUnsafeBytes { text.append($0) } }
         }
-        let body = data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data
-        let encoding = FB2DescriptionParser.declaredEncoding(data)
-        guard encoding != .utf8, let text = String(data: body, encoding: encoding) else { return Data(body) }
-        return Data(text.utf8)
+        return FB2Source(text: SourceText(bytes: text.finished()), attachments: attachments)
+    }
+
+    // Своё правило вложений, как в движке; у FB Loader своё (FB2DescriptionParser) — расхождение осознанное, решение 1а спеки.
+    private static func cutAttachments(
+        from file: Data, start: Int, headerEncoding: String.Encoding
+    ) -> ([Range<Int>], [String: FB2Attachment]) {
+        let openMarker = Data("<binary".utf8)
+        let headerEndMarker = Data(">".utf8)
+        let closeMarker = Data("</binary>".utf8)
+        var pieces: [Range<Int>] = []
+        var attachments: [String: FB2Attachment] = [:]
+        var cursor = file.startIndex + start
+        while let open = file.range(of: openMarker, in: cursor..<file.endIndex),
+              let headerEnd = file.range(of: headerEndMarker, in: open.upperBound..<file.endIndex),
+              let close = file.range(of: closeMarker, in: headerEnd.upperBound..<file.endIndex) {
+            pieces.append(cursor..<open.lowerBound)
+            cursor = close.upperBound
+            let headerBytes = file.subdata(in: open.upperBound..<headerEnd.lowerBound)
+            let header = String(data: headerBytes, encoding: headerEncoding) ?? String(decoding: headerBytes, as: UTF8.self)
+            let attributes = FB2TagAttributes.parse(header)
+            guard let id = attributes["id"], !id.isEmpty else { continue }
+            attachments[id] = FB2Attachment(file: file, body: headerEnd.upperBound..<close.lowerBound)
+        }
+        pieces.append(cursor..<file.endIndex)
+        return (pieces, attachments)
+    }
+
+    private static func recode(_ pieces: [Range<Int>], of file: Data, from encoding: String.Encoding) -> [String]? {
+        var result: [String] = []
+        result.reserveCapacity(pieces.count)
+        for piece in pieces {
+            guard let string = String(data: file.subdata(in: piece), encoding: encoding) else { return nil }
+            result.append(string)
+        }
+        return result
     }
 }
 
@@ -47,6 +86,13 @@ private nonisolated struct SourceTextWriter {
 
     init(capacity: Int) {
         bytes.reserveCapacity(capacity)
+    }
+
+    /// Строка из перекодировки хранится не в UTF-8: её байты берутся копией, а не через withUTF8 — тот
+    /// перестраивает такую строку и на десятках мегабайт стоит десятые доли секунды.
+    mutating func append(_ string: String) {
+        if string.utf8.withContiguousStorageIfAvailable({ append($0) }) != nil { return }
+        Array(string.utf8).withUnsafeBufferPointer { append($0) }
     }
 
     mutating func append(_ source: UnsafeRawBufferPointer) {

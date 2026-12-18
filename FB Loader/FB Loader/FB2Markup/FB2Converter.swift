@@ -1,10 +1,9 @@
-// Копия ReaderEngine 1945ca1: Sources/FB2/FB2Converter.swift; убраны места чтения (origins, remembering, firstText),
-// список вложений заменён вопросом «есть ли вложение» (hasAttachment).
+// Копия ReaderEngine 1945ca1: Sources/FB2/FB2Converter.swift; убраны места чтения (origins, remembering, firstText).
 import Foundation
 import SwiftSoup
 
 nonisolated final class FB2Converter {
-    private let hasAttachment: (String) -> Bool
+    private let attachments: [String: FB2Attachment]
 
     /// Опознаватели из служебных тел — примечаний и комментариев. Ссылка на такой опознаватель
     /// опознаётся движком как сноска-всплывашка, даже без пометки примечания.
@@ -13,8 +12,8 @@ nonisolated final class FB2Converter {
     private let sourceOffsets: [ObjectIdentifier: Int]
     private(set) var elementStarts: [ObjectIdentifier: Int] = [:]
 
-    init(hasAttachment: @escaping (String) -> Bool, auxiliaryIDs: Set<String>, sourceOffsets: [ObjectIdentifier: Int]) {
-        self.hasAttachment = hasAttachment
+    init(attachments: [String: FB2Attachment], auxiliaryIDs: Set<String>, sourceOffsets: [ObjectIdentifier: Int]) {
+        self.attachments = attachments
         self.auxiliaryIDs = auxiliaryIDs
         self.sourceOffsets = sourceOffsets
     }
@@ -82,7 +81,7 @@ nonisolated final class FB2Converter {
     }
 
     func address(ofImage source: Element) -> String {
-        FB2ImageAddress.address(href: FB2Links.href(in: source), hasAttachment: hasAttachment)
+        FB2ImageAddress.address(href: FB2Links.href(in: source)) { attachments[$0] != nil }
     }
 
     // MARK: - Ссылки
@@ -111,11 +110,9 @@ nonisolated final class FB2Converter {
         return element
     }
 
-    /// Признак сноски. Пишем то имя, которое в нём и имелось в виду: его ждут и таблица стилей
-    /// читалки, и разбор выборок в движке. Пространство имён префикса объявляется тут же: без него
-    /// селектор `[epub|type]` атрибут не узнаёт.
+    /// Пространство имён префикса объявляется тут же: без него селектор `[epub|type]` атрибут не узнаёт.
     private func markAsNoteReference(_ element: Element) throws {
-        try element.attr("xmlns:epub", "http://www.idpf.org/2007/ops")
+        try element.attr("xmlns:epub", EpubType.namespace)
         try element.attr("epub:type", "noteref")
     }
 

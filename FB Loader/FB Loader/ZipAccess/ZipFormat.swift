@@ -8,6 +8,10 @@ nonisolated enum ZipFormat {
     static let zip64LocatorSignature: UInt32 = 0x07064b50
     static let zip64EndOfDirectorySignature: UInt32 = 0x06064b50
 
+    /// Длины записей без имён и дополнений.
+    static let localHeaderSize = 30
+    static let endOfDirectorySize = 22
+
     static let stored: UInt16 = 0
     static let deflated: UInt16 = 8
 }

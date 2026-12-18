@@ -1,5 +1,7 @@
 // Копия ReaderEngine 1945ca1: Sources/BookParts/XMLName.swift.
 
+// Своё правило имени без приставки и выбора атрибута, как в движке; у FB Loader своё (FB2DescriptionParser) —
+// расхождение осознанное, решение 1а спеки.
 nonisolated public enum XMLName {
     /// Имя тега или атрибута без приставки пространства имён.
     public static func local(_ name: String) -> String {

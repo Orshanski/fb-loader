@@ -115,7 +115,7 @@ struct BookDetailView: View {
 
     private var metaInline: String {
         var parts: [String] = []
-        let genres = book.genreIDs.compactMap { library.genreByID[$0]?.name }
+        let genres = library.genreNames(of: book)
         if !genres.isEmpty { parts.append(genres.joined(separator: " · ")) }
         parts.append(byteCount(book.size))
         if let added = book.dateAdded {

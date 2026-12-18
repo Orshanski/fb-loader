@@ -238,7 +238,7 @@ struct BooksTableRepresentable: NSViewRepresentable {
             case .num: book.seriesNum.map { "\($0)" } ?? "—"
             case .size: ByteCountFormatter.string(fromByteCount: Int64(book.size), countStyle: .file)
             case .date: book.dateAdded.map(DateFormat.dayMonthYear.string(from:)) ?? "—"
-            case .genres: book.genreIDs.compactMap { library.genreByID[$0]?.name }.joined(separator: ", ")
+            case .genres: library.genreNames(of: book).joined(separator: ", ")
             }
         }
 

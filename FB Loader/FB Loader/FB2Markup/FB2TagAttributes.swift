@@ -1,6 +1,7 @@
 // Копия ReaderEngine 1945ca1: Sources/FB2/FB2TagAttributes.swift.
 import Foundation
 
+// Своё правило атрибутов тега, как в движке; у FB Loader своё (FB2DescriptionParser) — расхождение осознанное, решение 1а спеки.
 /// Атрибуты открывающего тега в проходе по байтам текста, до разбора XML.
 nonisolated enum FB2TagAttributes {
 

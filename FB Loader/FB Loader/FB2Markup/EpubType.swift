@@ -1,8 +1,11 @@
-// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/EpubType.swift.
+// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/EpubType.swift; добавлено пространство имён (namespace) — его
+// здесь берут и разбор, и пакет EPUB.
 import SwiftSoup
 
 /// Слова `epub:type` — смысл блока в общей разметке. Разбор FB2 пишет туда же то, что у FB2 держится на месте тега.
 nonisolated public enum EpubType {
+    public static let namespace = "http://www.idpf.org/2007/ops"
+
     /// Есть ли у элемента это слово — само или с приставкой словаря (`z3998:poem`).
     public static func has(_ word: String, in element: Element) -> Bool {
         has(word, in: (try? element.attr("epub:type")) ?? "")

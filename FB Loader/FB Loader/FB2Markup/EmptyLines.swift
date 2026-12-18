@@ -1,4 +1,4 @@
-// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/EmptyLines.swift.
+// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/EmptyLines.swift; убран isEmptyLine — его в копии никто не спрашивает.
 import SwiftSoup
 
 /// Пустые строки книги среди детей одного родителя — одно правило для разметки до стилей и для дерева со стилями.
@@ -83,9 +83,7 @@ nonisolated public enum EmptyLines {
     }
 
     /// Пустые элементы среди детей в разметке до стилей, которых в потоке строк нет; второй перенос подряд внутри
-    /// строки — часть той же пустой строки. Пустые элементы других тегов, кроме `br`, `p` и `div` (якоря, метки
-    /// страниц), в потоке остаются: по ним окно умной вёрстки находит свои границы, и сохранённые ответы держатся за
-    /// эти окна.
+    /// строки — часть той же пустой строки. Пустые элементы других тегов, кроме `br`, `p` и `div`, в потоке остаются.
     public static func skipped(among nodes: [Node]) -> Set<ObjectIdentifier> {
         let items = nodes.map(item(of:))
         var result: Set<ObjectIdentifier> = []
@@ -127,12 +125,6 @@ nonisolated public enum EmptyLines {
         if holdsAnchor { return .anchor }
         if isHidden { return .ignored }
         return isPause ? .emptyLine(isBreak: isBreak) : .ignored
-    }
-
-    /// Пустая строка по разметке, без стилей.
-    public static func isEmptyLine(_ element: Element) -> Bool {
-        if case .emptyLine = item(of: element) { return true }
-        return false
     }
 
     public static func holdsAnchor(_ element: Element) -> Bool {

@@ -4,7 +4,6 @@ import SwiftSoup
 /// Сборка и запись документов пакета через SwiftSoup: экранирование — его.
 nonisolated enum EPUBXML {
     static let xhtmlNamespace = "http://www.w3.org/1999/xhtml"
-    static let opsNamespace = "http://www.idpf.org/2007/ops"
 
     static func element(
         _ name: String, _ attributes: KeyValuePairs<String, String> = [:], text: String? = nil, children: [Element] = []
@@ -40,7 +39,7 @@ nonisolated enum EPUBXML {
         }
         let html = try element(
             "html",
-            ["xmlns": xhtmlNamespace, "xmlns:epub": opsNamespace, "xml:lang": language, "lang": language],
+            ["xmlns": xhtmlNamespace, "xmlns:epub": EpubType.namespace, "xml:lang": language, "lang": language],
             children: [try element("head", children: head), body]
         )
         return try document(html, isHTML: true)

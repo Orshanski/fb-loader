@@ -1,6 +1,6 @@
 // Копия ReaderEngine 1945ca1: Sources/FB2/FB2Book.swift; убраны сведения о книге (FB2Metadata, FB2MetadataReader),
 // секция-обложка и её пункт оглавления, места чтения (textPlaces, sourceText), список непонятой разметки и счёт для
-// страниц читалки у секции. Секции нумеруются с нуля. Опознаватель из адреса — FB2DescriptionParser.targetID.
+// страниц читалки у секции. Секции нумеруются с нуля.
 import Foundation
 import SwiftSoup
 
@@ -17,15 +17,15 @@ nonisolated final class FB2Book {
     /// Вступительная секция (титул, эпиграф книги); nil — её нет.
     let frontmatterSection: Int?
 
-    /// Атрибут, которым разбор метит заголовки для оглавления: читалке он нужен как якорь.
+    /// Атрибут, которым разбор метит заголовки для оглавления: по нему EPUB ставит якоря пунктов.
     static let tocAnchorAttribute = FB2TocCollector.anchorAttribute
 
-    private let source: FB2Source
+    private let attachments: [String: FB2Attachment]
     private let chunks: FB2Chunks
 
     /// `data` — файл FB2 как есть, в своей кодировке.
     static func make(from data: Data) throws -> FB2Book {
-        let source = FB2Source(from: data)
+        let source = FB2Source.make(from: data)
         let outline = FB2Outline.make(text: source.text)
         guard let mainBody = outline.bodies.first else { throw FB2Error.noBodies }
         return try FB2Book(source: source, outline: outline, mainBody: mainBody)
@@ -56,10 +56,10 @@ nonisolated final class FB2Book {
         }
         toc = Self.flatten(Self.buildToc(originalToc: originalToc, anchorToSection: anchorToSection))
 
-        self.source = source
+        attachments = source.attachments
         chunks = FB2Chunks(
             text: source.text, segments: segments + auxiliary, linearCount: segments.count, bodies: outline.bodies,
-            tocAnchors: anchors, hasAttachment: { source.attachment(id: $0) != nil }, auxiliaryIDs: outline.auxiliaryIDs
+            tocAnchors: anchors, attachments: source.attachments, auxiliaryIDs: outline.auxiliaryIDs
         )
     }
 
@@ -70,15 +70,14 @@ nonisolated final class FB2Book {
 
     /// Секция и опознаватель, на который ведёт ссылка; он есть и в служебном теле, и в тексте — ведёт в служебное.
     func target(forHref href: String) -> (section: Int, anchor: String?)? {
-        let id = FB2DescriptionParser.targetID(href: href)
+        let id = FB2Links.targetID(href: href)
         let holding = sections.filter { $0.ids.contains(id) }
         let auxiliary = FB2Links.auxiliaryID(href: href, among: chunks.auxiliaryIDs).flatMap { _ in holding.first { !$0.isLinear } }
         return (auxiliary ?? holding.first).map { ($0.index, id) }
     }
 
-    /// Байты вложения, на которое ведёт адрес картинки из разметки; nil — адрес не на вложение или его нет.
-    func attachment(forImageAddress address: String) -> Data? {
-        FB2ImageAddress.attachmentID(of: address).flatMap(source.attachment(id:))
+    func attachment(forImageAddress address: String) -> FB2Attachment? {
+        FB2ImageAddress.attachmentID(of: address).flatMap { attachments[$0] }
     }
 
     // MARK: - Оглавление
@@ -112,8 +111,7 @@ nonisolated final class FB2Book {
         }
     }
 
-    /// Плоское оглавление глубина-сначала: действующая глава — последняя запись, начавшаяся не позже
-    /// страницы, и при таком порядке это автоматически самый младший заголовок.
+    /// Плоское оглавление глубина-сначала: вложенность пункта — в его глубине.
     private static func flatten(_ nodes: [TocNode], depth: Int = 0) -> [BookTocEntry] {
         var result: [BookTocEntry] = []
         for node in nodes {

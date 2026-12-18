@@ -25,10 +25,6 @@ nonisolated struct ExportConversionError: Error, Equatable {
 
 nonisolated enum ExportConverters {
     static func make(_ format: ExportFormat, library: Library) -> any ExportConverter {
-        switch format {
-        case .fb2: PassthroughConverter()
-        case .epub: EPUBConverter(library: library)
-        default: preconditionFailure("UI не должен запрашивать формат без конвертера")
-        }
+        format == .epub ? EPUBConverter(library: library) : PassthroughConverter()
     }
 }

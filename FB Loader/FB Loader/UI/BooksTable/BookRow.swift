@@ -80,7 +80,7 @@ struct BookRow: View {
     }
 
     private var genresString: String {
-        let names = book.genreIDs.compactMap { library.genreByID[$0]?.name }
+        let names = library.genreNames(of: book)
         return names.joined(separator: ", ")
     }
 }

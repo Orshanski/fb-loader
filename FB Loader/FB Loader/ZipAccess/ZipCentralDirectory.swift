@@ -46,14 +46,14 @@ nonisolated enum ZipCentralDirectory {
         defer { try? handle.close() }
 
         let fileSize = (try handle.seekToEnd())
-        guard fileSize >= 22 else { throw ZipError.eocdNotFound(url) }
+        guard fileSize >= ZipFormat.endOfDirectorySize else { throw ZipError.eocdNotFound(url) }
         // EOCD sits at the end, after an optional comment of up to 65535 bytes: read that window plus the
         // 22-byte header and scan back for 0x06054b50.
         let scanWindow: UInt64 = min(fileSize, 65557)
         try handle.seek(toOffset: fileSize - scanWindow)
         let tail = try readExactly(handle, Int(scanWindow), url)
 
-        guard let eocdOffset = findLastSignature(in: tail, sig: ZipFormat.endOfDirectorySignature, recordSize: 22) else {
+        guard let eocdOffset = findLastSignature(in: tail, sig: ZipFormat.endOfDirectorySignature, recordSize: ZipFormat.endOfDirectorySize) else {
             throw ZipError.eocdNotFound(url)
         }
 
@@ -66,7 +66,7 @@ nonisolated enum ZipCentralDirectory {
         //  +12 CD size                   4
         //  +16 CD offset (from start)    4
         //  +20 comment length            2
-        let eocd = tail.subdata(in: eocdOffset..<eocdOffset + 22)
+        let eocd = tail.subdata(in: eocdOffset..<eocdOffset + ZipFormat.endOfDirectorySize)
         var cdSize64 = UInt64(readU32(eocd, 12))
         var cdOffset64 = UInt64(readU32(eocd, 16))
         var totalEntries64 = UInt64(readU16(eocd, 10))
@@ -218,18 +218,19 @@ nonisolated enum ZipCentralDirectory {
         //  +28  extra field length       2
         //  +30  file name (variable)
         //  +30+nameLen+extraLen   start of compressed data
-        guard fileSize >= 30, entry.localHeaderOffset <= fileSize - 30 else {
+        let headerSize = UInt64(ZipFormat.localHeaderSize)
+        guard fileSize >= headerSize, entry.localHeaderOffset <= fileSize - headerSize else {
             throw ZipError.truncated(url)
         }
         try handle.seek(toOffset: entry.localHeaderOffset)
-        let lhead = try readExactly(handle, 30, url)
+        let lhead = try readExactly(handle, ZipFormat.localHeaderSize, url)
         guard readU32(lhead, 0) == ZipFormat.localHeaderSignature else {
             throw ZipError.truncated(url)
         }
         let nameLen = UInt64(readU16(lhead, 26))
         let extraLen = UInt64(readU16(lhead, 28))
         // Без переполнения: смещение ≤ fileSize − 30, длины — 16-битные.
-        let dataStart = entry.localHeaderOffset + 30 + nameLen + extraLen
+        let dataStart = entry.localHeaderOffset + headerSize + nameLen + extraLen
         guard dataStart <= fileSize, entry.compressedSize <= fileSize - dataStart else {
             throw ZipError.truncated(url)
         }

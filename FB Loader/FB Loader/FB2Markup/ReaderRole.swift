@@ -10,7 +10,7 @@ nonisolated public enum ReaderRole: String, CaseIterable, Sendable {
     case poem
     case stanza
     case verse = "verse-line"
-    /// Текст стихов (`PoemMarkup.holdsVerses`): по этой метке сборка страницы считает стихи строфы.
+    /// Текст стихов (`PoemMarkup.holdsVerses`).
     case verseText = "verse-text"
     case stanzaTitle = "stanza-title"
     case cite

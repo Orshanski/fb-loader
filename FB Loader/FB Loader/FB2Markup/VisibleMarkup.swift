@@ -1,4 +1,5 @@
-// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/VisibleMarkup.swift.
+// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/VisibleMarkup.swift; убраны pictureTagNames, boldTags, italicTags,
+// hasNoGlyph, isInImageWrapper, soleImage — их в копии никто не спрашивает.
 import Foundation
 import SwiftSoup
 
@@ -35,14 +36,12 @@ nonisolated public struct MarkupNode: VisibleNode {
     public var shownChildren: [MarkupNode] { node.getChildNodes().map { MarkupNode($0, skipping: skipped) } }
 }
 
-/// Что из разметки видно на странице — одно определение для разбора FB2, EPUB и вёрстки.
+/// Что из разметки видно на странице.
 nonisolated public enum VisibleMarkup {
     /// Картинки, которые вёрстка рисует сами.
     private static let imageTags: Set<String> = ["img", "image"]
     /// Картинки книги: svg — тоже картинка, рисуется она вложенной картинкой.
     private static let pictureTags = imageTags.union(["svg"])
-    /// Теги картинок: img, image и svg.
-    public static var pictureTagNames: Set<String> { pictureTags }
     private static let visibleWithoutText = pictureTags.union(["hr"])
 
     /// Атрибуты адреса картинки по порядку: первый непустой — адрес.
@@ -80,12 +79,6 @@ nonisolated public enum VisibleMarkup {
         (0x200B...0x200D).contains(scalar.value) || scalar.value == 0xFEFF || scalar == wordJoiner
     }
 
-    /// Внутри строки у знака нет глифа: знак нулевой ширины или мягкий перенос.
-    @inlinable
-    public static func hasNoGlyph(_ scalar: Unicode.Scalar) -> Bool {
-        isZeroWidth(scalar) || scalar == BookText.softHyphen
-    }
-
     /// Блочные элементы HTML по умолчанию — html.spec.whatwg.org/multipage/rendering.html, раздел
     /// Rendering.
     public static let blockTags: Set<String> = [
@@ -94,9 +87,6 @@ nonisolated public enum VisibleMarkup {
         "header", "hgroup", "hr", "legend", "li", "listing", "main", "menu", "nav", "ol", "p",
         "plaintext", "pre", "search", "section", "summary", "table", "ul", "xmp",
     ]
-
-    public static let boldTags: Set<String> = ["b", "strong"]
-    public static let italicTags: Set<String> = ["cite", "em", "i"]
 
     /// Элемент стоит своими строками по тегу, до стилей: блок или ячейка таблицы.
     public static func hasOwnLines(tag: String) -> Bool {
@@ -223,11 +213,6 @@ nonisolated public enum VisibleMarkup {
         isPicture(tag: tag) && !isImage(tag: tag)
     }
 
-    /// Часть ли элемент картинки-обёртки: она сама или что-то внутри неё.
-    public static func isInImageWrapper(_ element: Element) -> Bool {
-        Ancestry.nearest(from: element) { isImageWrapper(tag: $0.tagName()) } != nil
-    }
-
     /// Картинка, которой целиком рисуется обёртка (svg); nil — обёртка рисует что-то ещё или картинки в ней нет.
     public static func embeddedImage(in wrapper: Element) -> Element? {
         let inner = ((try? wrapper.getAllElements().array()) ?? []).filter { $0 !== wrapper }
@@ -271,13 +256,6 @@ nonisolated public enum VisibleMarkup {
 
     public static func isPictureOnly(containsPicture: Bool, hasText: Bool) -> Bool {
         containsPicture && !hasText
-    }
-
-    /// Единственная картинка элемента сквозь любые обёртки: в нём одна картинка и нет видимого текста.
-    public static func soleImage(in element: Element) -> Element? {
-        guard isPictureOnly(element) else { return nil }
-        let found = pictures(in: element)
-        return found.count == 1 ? found[0] : nil
     }
 
     /// Адрес картинки, как он стоит в книге: у обёртки — адрес вложенной картинки; без адреса — пустая строка.

@@ -73,6 +73,7 @@ nonisolated public struct SourceText: Sendable {
         return (.open(start: index, nameStart: index + 1, nameEnd: nameEnd, end: end, selfClosing: selfClosing), end)
     }
 
+    // Своё правило конца тега, как в движке; у FB Loader своё (FB2DescriptionParser) — расхождение осознанное, решение 1а спеки.
     /// Конец имени и байт за `>` тега; кавычки атрибутов `>` не закрывают.
     private func tagBounds(nameStart: Int) -> (nameEnd: Int, end: Int) {
         let count = bytes.count
@@ -121,6 +122,7 @@ nonisolated public struct SourceText: Sendable {
 
     // MARK: - Знаки
 
+    // Своё правило ссылок на знаки, как в движке; у FB Loader своё (FB2DescriptionParser) — расхождение осознанное, решение 1а спеки.
     /// Ссылка на знак на `index`: её знаки и длина в байтах; nil — `&` здесь просто знак. Ссылка кончается на `;` или
     /// сразу за именем или цифрами; раскрывает её SwiftSoup — так же, как при разборе.
     public func entity(at index: Int) -> ([Unicode.Scalar], Int)? {

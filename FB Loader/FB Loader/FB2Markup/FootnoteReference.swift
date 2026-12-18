@@ -1,19 +1,15 @@
-// Копия ReaderEngine 1945ca1: Sources/FootnoteMarkup/FootnoteReference.swift.
+// Копия ReaderEngine 1945ca1: Sources/FootnoteMarkup/FootnoteReference.swift; убран isMarkedNote — его в копии никто
+// не спрашивает.
 import Foundation
 import SwiftSoup
 
-/// Признак ссылки на сноску в разметке книги: один для вёрстки и для подготовки секций EPUB.
+/// Признак ссылки на сноску в разметке книги.
 nonisolated public enum FootnoteReference {
 
     /// Сноска ли эта ссылка: сначала по пометке книги о роде ссылки, а если её нет — по виду
     /// маркера, надстрочному номерку.
     public static func isReference(_ element: Element) -> Bool {
         ["noteref", "biblioref", "glossref"].contains { isMarked(element, as: $0) } || isSuperscript(element)
-    }
-
-    /// Книга пометила ссылку как ссылку на сноску (не на литературу и не на термин).
-    public static func isMarkedNote(_ element: Element) -> Bool {
-        isMarked(element, as: "noteref")
     }
 
     /// Пометка рода ссылки: слово в `epub:type` или `doc-…` в `role`.

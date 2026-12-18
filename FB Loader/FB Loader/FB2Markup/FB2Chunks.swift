@@ -1,5 +1,5 @@
 // Копия ReaderEngine 1945ca1: Sources/FB2/FB2Chunks.swift; убраны места чтения (textPlaces, origins), секция отдаёт
-// тело разметки без обёртки PartTree, список вложений заменён вопросом «есть ли вложение» (hasAttachment).
+// тело разметки без обёртки PartTree.
 import Foundation
 import SwiftSoup
 
@@ -16,13 +16,13 @@ nonisolated struct FB2Chunks {
     private let chunks: [Chunk]
     let linearCount: Int
     let tocAnchors: [Int: Int]
-    let hasAttachment: (String) -> Bool
+    let attachments: [String: FB2Attachment]
     let auxiliaryIDs: Set<String>
     private let hiddenStarts: Set<Int>
 
     init(
         text: SourceText, segments: [FB2Segment], linearCount: Int, bodies: [FB2OutlineNode],
-        tocAnchors: [Int: Int], hasAttachment: @escaping (String) -> Bool, auxiliaryIDs: Set<String>
+        tocAnchors: [Int: Int], attachments: [String: FB2Attachment], auxiliaryIDs: Set<String>
     ) {
         self.text = text
         chunks = segments.map { segment in
@@ -33,7 +33,7 @@ nonisolated struct FB2Chunks {
         }
         self.linearCount = linearCount
         self.tocAnchors = tocAnchors
-        self.hasAttachment = hasAttachment
+        self.attachments = attachments
         self.auxiliaryIDs = auxiliaryIDs
         var hidden: Set<Int> = []
         var stack = bodies
@@ -66,7 +66,7 @@ nonisolated struct FB2Chunks {
                 offsets[node] = position - head.local + head.source
             }
         }
-        let converter = FB2Converter(hasAttachment: hasAttachment, auxiliaryIDs: auxiliaryIDs, sourceOffsets: offsets)
+        let converter = FB2Converter(attachments: attachments, auxiliaryIDs: auxiliaryIDs, sourceOffsets: offsets)
         guard let sourceBody = XMLElements.first("body", in: tree),
               let body = try converter.convert(sourceBody, rules: isLinear ? FB2Rules.bodyRoot : FB2Rules.notesBodyRoot) as? Element
         else { throw FB2Error.noBodies }

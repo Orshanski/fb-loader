@@ -30,7 +30,7 @@ nonisolated final class EPUBImages {
     /// nil — адрес не на вложение книги, вложения нет или это не картинка.
     func item(forImageAddress address: String, in book: FB2Book) -> Item? {
         if let known = byAttachment[address] { return known }
-        let item = book.attachment(forImageAddress: address).flatMap(add)
+        let item = book.attachment(forImageAddress: address).flatMap { add($0.data) }
         byAttachment[address] = item
         return item
     }

@@ -9,7 +9,7 @@ nonisolated struct ZipWriter {
     private var directory = Data()
     private var entryCount = 0
 
-    /// Имена в UTF-8 (флаг 11); дата записи постоянная — одинаковая книга даёт одинаковый архив.
+    /// Имена в UTF-8 (флаг 11); дата записи не нужна — время выгрузки пакет пишет сам (`dcterms:modified`).
     private static let flags: UInt16 = 1 << 11
     private static let version: UInt16 = 20
     private static let dosTime: UInt16 = 0
@@ -21,7 +21,7 @@ nonisolated struct ZipWriter {
         let packed = compress ? Self.deflate(data) : nil
         let body = packed ?? data
         let method = packed == nil ? ZipFormat.stored : ZipFormat.deflated
-        guard data.count <= UInt32.max, archive.count + body.count + nameBytes.count + 30 <= UInt32.max,
+        guard data.count <= UInt32.max, archive.count + body.count + nameBytes.count + ZipFormat.localHeaderSize <= UInt32.max,
               nameBytes.count <= UInt16.max, entryCount < UInt16.max else {
             throw WriteError.tooLarge(name: name)
         }
