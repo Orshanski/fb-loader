@@ -101,12 +101,12 @@ nonisolated final class EPUBText {
             guard try link(element) else { return }
         case "h1", "h2", "h3", "h4":
             try joinLines(of: element, lineTag: "p")
-        case "p" where classes.contains("stanza"):
+        case "p" where classes.contains(ReaderRole.stanza.className):
             _ = try element.tagName("div")
-        case "header" where classes.contains("stanza-title"):
+        case "header" where classes.contains(ReaderRole.stanzaTitle.className):
             try joinLines(of: element, lineTag: "span")
             _ = try element.tagName("p")
-        case "span" where classes.contains("v"):
+        case "span" where classes.contains(ReaderRole.verse.className):
             _ = try element.tagName("p")
         case "td", "th", "tr":
             try alignmentToStyle(element)
@@ -144,13 +144,13 @@ nonisolated final class EPUBText {
         href.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:", options: .regularExpression) != nil
     }
 
-    /// Номер над текстом примечания читалка показывает сама. Номер — заголовок, равный тексту ссылки на примечание
-    /// или ему в скобках: движок снимает скобки только со ссылки (FootnoteReference.number).
+    /// Номер над текстом примечания читалка показывает сама.
     private func dropNumberTitle(of note: Element) throws {
         guard let title = note.children().first(), HeadingMarkup.level(tag: title.tagName()) != nil else { return }
-        let text = try title.text()
-        let numbers = (noteTargets[note.id()] ?? []).flatMap { [$0, "[\($0)]", "(\($0))"] }
-        if numbers.contains(text) { try title.remove() }
+        let number = FootnoteReference.number(try title.text()).text
+        if (noteTargets[note.id()] ?? []).contains(where: { FootnoteReference.number($0).text == number }) {
+            try title.remove()
+        }
     }
 
     /// Строки заголовка у движка — абзацы внутри заголовка; в XHTML так нельзя, строки идут через перевод строки.
