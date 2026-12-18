@@ -37,7 +37,7 @@ struct AppStateTests {
         let session = ExportSession(
             userPaths: paths,
             chooseFolder: { _ in await gate.waitFolder(); return FileManager.default.temporaryDirectory },
-            makeConverter: { _ in PassthroughConverter() },
+            makeConverter: { _, _ in PassthroughConverter() },
             run: { _, _, _, _, _ in await gate.waitRun() })
         let s = AppState(exportSession: session)
         let library = Library(inpxHash: Data(count: 32), inpxVersion: "v", archives: ["a"],

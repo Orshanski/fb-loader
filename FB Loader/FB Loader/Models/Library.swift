@@ -253,6 +253,10 @@ nonisolated final class Library: Sendable {
         seriesIndexByID[id].map { series[Int($0)] }
     }
 
+    func genreNames(of book: Book) -> [String] {
+        book.genreIDs.compactMap { genreByID[$0]?.name }
+    }
+
     func bookCount(authorID: Int32, language: String) -> Int {
         guard let a = authorIndexByID[authorID], let l = languageIndex[language] else { return 0 }
         return authorLanguageCounts.count(entity: Int(a), language: l)

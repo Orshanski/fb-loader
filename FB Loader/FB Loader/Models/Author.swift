@@ -10,9 +10,7 @@ nonisolated struct Author: Identifiable, Hashable, Sendable {
 
     var displayName: String {
         if id == Author.unknownID { return "(Без автора)" }
-        return [lastName, firstName, middleName]
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        return INPAuthorParser.Triple(lastName: lastName, firstName: firstName, middleName: middleName).displayName
     }
 
     static var unknown: Author {

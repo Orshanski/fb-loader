@@ -7,7 +7,7 @@ struct SearchAuthorBlock: View {
     let library: Library
     let authorIndex: Int
     let exportSession: ExportSession
-    let onRequestExport: () -> Void
+    let onRequestExport: (ExportFormat) -> Void
 
     private let defaultBooksLimit = 10
 

@@ -96,18 +96,32 @@ struct BookDetailView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+
+            if let edition {
+                Text(edition)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .textSelection(.enabled)
+            }
         }
+    }
+
+    private var edition: String? {
+        let parts = [info?.publisher, info?.publishYear, info?.isbn.map { "ISBN \($0)" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var metaInline: String {
         var parts: [String] = []
-        let genres = book.genreIDs.compactMap { library.genreByID[$0]?.name }
+        let genres = library.genreNames(of: book)
         if !genres.isEmpty { parts.append(genres.joined(separator: " · ")) }
         parts.append(byteCount(book.size))
         if let added = book.dateAdded {
             parts.append(DateFormat.dayMonthYear.string(from: added))
         }
-        if let written = info?.dateWritten, !written.isEmpty {
+        if let written = info?.dateWritten {
             parts.append("написано \(written)")
         }
         return parts.joined(separator: " · ")
@@ -184,9 +198,7 @@ struct BookDetailView: View {
     }
 
     private func translatorsString(_ triples: [INPAuthorParser.Triple]) -> String {
-        triples
-            .map { [$0.lastName, $0.firstName, $0.middleName].filter { !$0.isEmpty }.joined(separator: " ") }
-            .joined(separator: ", ")
+        triples.map(\.displayName).joined(separator: ", ")
     }
 
     // MARK: - Annotation
@@ -199,7 +211,7 @@ struct BookDetailView: View {
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-        } else if let a = info?.annotation, !a.isEmpty {
+        } else if let a = info?.annotation {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(annotationParagraphs(a), id: \.self) { p in
                     Text(p)

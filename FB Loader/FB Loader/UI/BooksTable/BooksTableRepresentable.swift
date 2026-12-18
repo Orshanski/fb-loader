@@ -238,7 +238,7 @@ struct BooksTableRepresentable: NSViewRepresentable {
             case .num: book.seriesNum.map { "\($0)" } ?? "—"
             case .size: ByteCountFormatter.string(fromByteCount: Int64(book.size), countStyle: .file)
             case .date: book.dateAdded.map(DateFormat.dayMonthYear.string(from:)) ?? "—"
-            case .genres: book.genreIDs.compactMap { library.genreByID[$0]?.name }.joined(separator: ", ")
+            case .genres: library.genreNames(of: book).joined(separator: ", ")
             }
         }
 
@@ -258,15 +258,28 @@ struct BooksTableRepresentable: NSViewRepresentable {
             let menu = NSMenu()
             menu.autoenablesItems = false
             let available = exportAction.isAvailable()
-            let item = NSMenuItem(title: available ? "Выгрузить отмеченные (\(count))" : "Выгрузка ещё идёт…",
-                                  action: #selector(exportChecked(_:)), keyEquivalent: "")
-            item.target = self
+            let item = NSMenuItem(title: available ? ExportMenuTitle.export(checkedCount: count) : ExportMenuTitle.busy,
+                                  action: nil, keyEquivalent: "")
             item.isEnabled = available && count > 0
+            if item.isEnabled {
+                let formats = NSMenu()
+                for format in ExportFormat.all {
+                    let formatItem = NSMenuItem(title: ExportMenuTitle.format(format),
+                                                action: #selector(exportChecked(_:)), keyEquivalent: "")
+                    formatItem.target = self
+                    formatItem.representedObject = format
+                    formats.addItem(formatItem)
+                }
+                item.submenu = formats
+            }
             menu.addItem(item)
             return menu
         }
 
-        @objc func exportChecked(_: Any?) { exportAction.perform() }
+        @objc func exportChecked(_ sender: NSMenuItem) {
+            guard let format = sender.representedObject as? ExportFormat else { return }
+            exportAction.perform(format)
+        }
 
         func tableView(_ tableView: NSTableView, didAdd rowView: NSTableRowView, forRow row: Int) {
             (rowView as? BooksRowView)?.isHovered = row == (tableView as? BooksNSTableView)?.hoveredRow

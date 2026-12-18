@@ -6,6 +6,10 @@ nonisolated enum INPAuthorParser {
         let lastName: String
         let firstName: String
         let middleName: String
+
+        var displayName: String {
+            [lastName, firstName, middleName].filter { !$0.isEmpty }.joined(separator: " ")
+        }
     }
 
     static func parse(_ field: String) -> [Triple] {

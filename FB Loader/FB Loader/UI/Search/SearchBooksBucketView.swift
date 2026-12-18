@@ -6,7 +6,7 @@ struct SearchBooksBucketView: View {
     let library: Library
     let bookHits: [BookMatch]
     let exportSession: ExportSession
-    let onRequestExport: () -> Void
+    let onRequestExport: (ExportFormat) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

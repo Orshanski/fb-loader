@@ -390,14 +390,14 @@ struct BooksTableKeyboardTests {
     @Test("меню на книге: один пункт с N, неактивен при N = 0, действие — ExportAction")
     func contextMenu() {
         let h = BooksTableHarness(checked: [10, 20])
-        var exports = 0
-        h.exportAction.perform = { exports += 1 }
+        var exports: [ExportFormat] = []
+        h.exportAction.perform = { exports.append($0) }
         let menu = h.coordinator.contextMenu(forRow: 0)
         #expect(menu?.items.count == 1)
         #expect(menu?.items.first?.title == "Выгрузить отмеченные (2)")
         #expect(menu?.items.first?.isEnabled == true)
-        menu?.performActionForItem(at: 0)
-        #expect(exports == 1)
+        menu?.items.first?.submenu?.performActionForItem(at: 0)
+        #expect(exports == [.fb2])
 
         h.model.checkedBookLibids = []
         let empty = h.coordinator.contextMenu(forRow: 3)
@@ -410,7 +410,7 @@ struct BooksTableKeyboardTests {
         let h = BooksTableHarness(checked: [10, 20])
         h.exportAction.isAvailable = { false }
         var exports = 0
-        h.exportAction.perform = { exports += 1 }
+        h.exportAction.perform = { _ in exports += 1 }
         let menu = h.coordinator.contextMenu(forRow: 0)
         #expect(menu?.items.count == 1)
         #expect(menu?.items.first?.title == "Выгрузка ещё идёт…")

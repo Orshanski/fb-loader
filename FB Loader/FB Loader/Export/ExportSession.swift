@@ -26,7 +26,7 @@ final class ExportSession {
     var isPresentingUI: Bool { isBusy || progress != nil }
 
     typealias ChooseFolder = @MainActor (_ initial: URL?) async -> URL?
-    typealias MakeConverter = (ExportFormat) -> any ExportConverter
+    typealias MakeConverter = (ExportFormat, Library) -> any ExportConverter
     typealias Run = @MainActor (_ items: [ExportItem], _ exportRoot: URL, _ progress: ExportProgress,
                                 _ converter: any ExportConverter,
                                 _ onExported: @escaping @MainActor (Int32) -> Void) async -> Void
@@ -64,7 +64,7 @@ final class ExportSession {
         progress = newProgress
         origin = request.origin
         phase = .running
-        let converter = makeConverter(request.format)
+        let converter = makeConverter(request.format, request.library)
         let uncheck = request.uncheck
         let run = run
         return Task {

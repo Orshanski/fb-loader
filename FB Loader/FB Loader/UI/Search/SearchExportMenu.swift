@@ -3,14 +3,18 @@ import SwiftUI
 struct SearchExportMenu: View {
     let checkedCount: Int
     let isBusy: Bool
-    let onExport: () -> Void
+    let onExport: (ExportFormat) -> Void
 
     var body: some View {
         if isBusy {
-            Button("Выгрузка ещё идёт…") {}.disabled(true)
+            Button(ExportMenuTitle.busy) {}.disabled(true)
         } else {
-            Button("Выгрузить отмеченные (\(checkedCount))") { onExport() }
-                .disabled(checkedCount == 0)
+            Menu(ExportMenuTitle.export(checkedCount: checkedCount)) {
+                ForEach(ExportFormat.all, id: \.self) { format in
+                    Button(ExportMenuTitle.format(format)) { onExport(format) }
+                }
+            }
+            .disabled(checkedCount == 0)
         }
     }
 }
