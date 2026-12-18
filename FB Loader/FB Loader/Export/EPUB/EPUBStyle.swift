@@ -12,8 +12,9 @@ nonisolated enum EPUBStyle {
     /// `epub:type` текста сноски: по нему Книги открывают её окном.
     static let footnoteType = "footnote"
 
-    /// Не рвутся внутри и не отрываются от следующего (BreakRules.keepWithNext, reader-always.css движка).
-    private static let keptWithNext: [ReaderRole] = [.heading, .tableHead, .subtitle, .stanzaTitle]
+    /// Не рвутся внутри и не отрываются от следующего: заголовок, шапка таблицы, подзаголовок, название строфы —
+    /// BreakRules.keepWithNext движка; картинка — решение 6а спеки (в движке у неё своё правило — строки под ней).
+    private static let keptWithNext: [ReaderRole] = [.heading, .tableHead, .subtitle, .stanzaTitle, .picture]
     private static let keptWithNextSelector = keptWithNext.map { "." + $0.className }.joined(separator: ", ")
 
     private typealias R = ReaderRole
@@ -105,9 +106,10 @@ nonisolated enum EPUBStyle {
     .\(R.dataTable.className) td, .\(R.dataTable.className) th { padding: .25em; }
 
     .\(pageStartClass) { break-before: page; page-break-before: always; -webkit-column-break-before: always; }
-    \(keptWithNextSelector) { break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid; }
-    /* Картинка от следующего не отрывается по решению 6а спеки; в движке у неё своё правило — строки текста под ней. */
-    \(keptWithNextSelector), .\(R.picture.className) { break-after: avoid; }
+    \(keptWithNextSelector) {
+        break-after: avoid;
+        break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
+    }
     .\(R.author.className), .\(R.date.className) { break-before: avoid; page-break-before: avoid; -webkit-column-break-before: avoid; }
     .\(keepTogetherClass), table, tr, .\(R.verse.className) {
         break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
