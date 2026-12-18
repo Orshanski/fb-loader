@@ -145,23 +145,13 @@ final class ExportRunnerTests {
 
     @Test("ошибка конвертации: книга в failed, следующая выгружена")
     func conversionErrorContinues() async throws {
-        let stub = StubConverter(.failFirst(ExportConversionError(reason: "X", abortsExport: false)))
+        let stub = StubConverter(.failFirst(NSError(domain: "x", code: 1)))
         let (progress, exported) = await run(try library([(1, "a", 0), (2, "b", 0)]), converter: stub)
         #expect(progress.failed.map(\.title) == ["a"])
-        #expect(progress.failed.map(\.error) == ["X"])
+        #expect(progress.failed.map(\.error) == ["Не удалось преобразовать книгу"])
         #expect(progress.abortReason == nil)
         #expect(exported == [2])
         #expect(progress.done == 2)
-    }
-
-    @Test("прерывающая ошибка конвертации останавливает выгрузку")
-    func conversionErrorAborts() async throws {
-        let stub = StubConverter(.fail(ExportConversionError(reason: "X", abortsExport: true)))
-        let (progress, exported) = await run(try library([(1, "a", 0), (2, "b", 0)]), converter: stub)
-        #expect(progress.abortReason == "X")
-        #expect(stub.callCount == 1)
-        #expect(exported.isEmpty)
-        #expect(progress.done == 1)
     }
 
     @Test("отмена между книгами: вторая не тронута")
@@ -237,12 +227,8 @@ struct ExportFailureTests {
         #expect(!failure.abortsExport)
     }
 
-    @Test("ошибки конвертации: свои поля или общая причина без прерывания")
+    @Test("ошибки конвертации: общая причина без прерывания")
     func conversionReasons() {
-        let own = ExportFailure(ExportConversionError(reason: "Нет конвертера", abortsExport: true), stage: .conversion)
-        #expect(own == ExportFailure(reason: "Нет конвертера", abortsExport: true))
-        let soft = ExportFailure(ExportConversionError(reason: "X", abortsExport: false), stage: .conversion)
-        #expect(soft == ExportFailure(reason: "X", abortsExport: false))
         let other = ExportFailure(NSError(domain: "x", code: 1), stage: .conversion)
         #expect(other == ExportFailure(reason: "Не удалось преобразовать книгу", abortsExport: false))
     }
@@ -260,7 +246,7 @@ struct ExportFailureTests {
 }
 
 nonisolated final class StubConverter: ExportConverter, @unchecked Sendable {
-    enum Mode { case data(Data), fail(Error), failFirst(Error), waitForCancel }
+    enum Mode { case data(Data), failFirst(Error), waitForCancel }
     private let mode: Mode
     private let lock = NSLock()
     private var _inputs: [Data] = []
@@ -284,7 +270,6 @@ nonisolated final class StubConverter: ExportConverter, @unchecked Sendable {
         enteredContinuation.yield()
         switch mode {
         case .data(let d): return d
-        case .fail(let e): throw e
         case .failFirst(let e):
             if n == 1 { throw e }
             return fb2

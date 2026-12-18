@@ -17,12 +17,6 @@ nonisolated struct PassthroughConverter: ExportConverter {
     @concurrent func convert(_ fb2: Data, book: Book) async throws -> Data { fb2 }
 }
 
-nonisolated struct ExportConversionError: Error, Equatable {
-    let reason: String
-    /// Повторится на каждой книге (например, конвертер не установлен).
-    let abortsExport: Bool
-}
-
 nonisolated enum ExportConverters {
     static func make(_ format: ExportFormat, library: Library) -> any ExportConverter {
         format == .epub ? EPUBConverter(library: library) : PassthroughConverter()
