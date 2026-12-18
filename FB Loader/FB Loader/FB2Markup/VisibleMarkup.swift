@@ -1,16 +1,16 @@
 // Копия ReaderEngine 1945ca1: Sources/PoemMarkup/VisibleMarkup.swift; убраны pictureTagNames, boldTags, italicTags,
 // hasNoGlyph, isInImageWrapper, soleImage, адрес картинки (pictureAddress, imageAddress, embeddedImage,
-// isImageWrapper, списки атрибутов адреса) — их в копии никто не спрашивает.
+// isImageWrapper, списки атрибутов адреса), у пробела — isNoBreak, stretches, isTab: их в копии никто не спрашивает.
 import Foundation
 import SwiftSoup
 
-/// Узел, о котором решается, что видно: разметка до стилей или дерево со стилями.
+/// Узел разметки, о котором решается, что видно.
 nonisolated public protocol VisibleNode {
     /// Текст узла; nil — узел не текстовый.
     var shownText: String? { get }
-    /// Видно и без текста: картинка, линейка; у дерева со стилями — ещё блок, который и пустым занимает место.
+    /// Видно и без текста: картинка, линейка.
     var showsWithoutText: Bool { get }
-    /// Не показывается: комментарий, скрытое атрибутом или стилем.
+    /// Не показывается: комментарий, скрытое атрибутом.
     var isNotShown: Bool { get }
     var shownChildren: [Self] { get }
 }
@@ -133,12 +133,8 @@ nonisolated public enum VisibleMarkup {
     /// Свойства знака пробела.
     @frozen
     public struct Space: Sendable {
-        public var isNoBreak = false
-        /// Выключка тянет и сжимает его.
-        public var stretches = false
         /// Подряд идущие дают один, у края строки их нет (css-text-3 § 4.1).
         public var collapses = false
-        public var isTab = false
 
         @inlinable
         init() {}
@@ -150,19 +146,8 @@ nonisolated public enum VisibleMarkup {
         guard isWhitespace(scalar) else { return nil }
         var space = Space()
         switch scalar.value {
-        case 0x20:
-            space.stretches = true
+        case 0x20, 0x09, 0x0A, 0x0C, 0x0D:
             space.collapses = true
-        case 0x09:
-            space.isTab = true
-            space.collapses = true
-        case 0x0A, 0x0C, 0x0D:
-            space.collapses = true
-        case 0xA0:
-            space.isNoBreak = true
-            space.stretches = true
-        case 0x2007, 0x202F:
-            space.isNoBreak = true
         default:
             break
         }

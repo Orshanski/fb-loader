@@ -1,7 +1,7 @@
 // Копия ReaderEngine 1945ca1: Sources/PoemMarkup/EmptyLines.swift; убран isEmptyLine — его в копии никто не спрашивает.
 import SwiftSoup
 
-/// Пустые строки книги среди детей одного родителя — одно правило для разметки до стилей и для дерева со стилями.
+/// Пустые строки книги среди детей одного родителя в разметке.
 nonisolated public enum EmptyLines {
     public enum Item {
         case emptyLine(isBreak: Bool)
@@ -120,7 +120,6 @@ nonisolated public enum EmptyLines {
     }
 
     /// Пустая строка — только перенос или пауза без якоря, которые не скрыты.
-    /// До стилей скрытость и паузу узнают по разметке, в дереве со стилями — по стилю.
     public static func blankItem(holdsAnchor: Bool, isHidden: Bool, isPause: Bool, isBreak: Bool) -> Item {
         if holdsAnchor { return .anchor }
         if isHidden { return .ignored }

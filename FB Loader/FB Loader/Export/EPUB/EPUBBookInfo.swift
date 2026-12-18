@@ -26,8 +26,8 @@ nonisolated struct EPUBBookInfo {
         translators = description.translators.map(\.displayName).filter { !$0.isEmpty }
         series = book.seriesID.flatMap { library.series(id: $0) }.map { ($0.name, book.seriesNum) }
         genres = library.genreNames(of: book)
-        annotation = description.annotation.flatMap { $0.isEmpty ? nil : $0 }
-        dateWritten = description.dateWritten.flatMap { $0.isEmpty ? nil : $0 }
+        annotation = description.annotation
+        dateWritten = description.dateWritten
         publisher = description.publisher
         publishYear = description.publishYear
         isbn = description.isbn

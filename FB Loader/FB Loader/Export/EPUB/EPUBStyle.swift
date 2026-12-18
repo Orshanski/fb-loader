@@ -115,6 +115,5 @@ nonisolated enum EPUBStyle {
         break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
     }
     .\(R.paragraph.className) { orphans: 2; widows: 2; }
-    .\(R.picture.className) + .\(R.paragraph.className) { orphans: 3; }
     """
 }

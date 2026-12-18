@@ -1,4 +1,5 @@
-// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/TocAnchor.swift.
+// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/TocAnchor.swift; убраны texts(inside:) и rename — их в копии никто
+// не спрашивает.
 import SwiftSoup
 
 /// Метка элемента, на которую ведут ссылки и оглавление, и её цель.
@@ -38,26 +39,6 @@ nonisolated public enum TocAnchor {
     /// Есть ли метка у элемента или внутри него: такой элемент не убирается, иначе ссылка книги потеряет цель.
     public static func isHeld(by element: Element) -> Bool {
         !all(in: element, anchorAttribute: nil).isEmpty
-    }
-
-    /// Метки внутри `root`, кроме его собственных, в порядке разметки.
-    public static func texts(inside root: Element) -> [String] {
-        marksInside(root).map(\.mark.text)
-    }
-
-    /// Даёт меткам внутри `root`, которые уже заняты, новые имена с концом `suffix`; ответ — прежнее имя и новое.
-    public static func rename(inside root: Element, taken: Set<String>, suffix: String) -> [String: String] {
-        var renamed: [String: String] = [:]
-        for (mark, element) in marksInside(root) where taken.contains(mark.text) {
-            let fresh = mark.text + suffix
-            renamed[mark.text] = fresh
-            _ = try? element.attr(mark.isName ? "name" : "id", fresh)
-        }
-        return renamed
-    }
-
-    private static func marksInside(_ root: Element) -> [(mark: Mark, place: Element)] {
-        all(in: root, anchorAttribute: nil).filter { $0.place !== root }
     }
 
     private static func all(in root: Element, anchorAttribute: String?) -> [(mark: Mark, place: Element)] {

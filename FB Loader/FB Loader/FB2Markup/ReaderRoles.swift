@@ -52,7 +52,7 @@ nonisolated enum ReaderRoles {
 
     private static let notesTypes = ["footnotes", "endnotes", "rearnotes"]
 
-    /// Ряд шапки — по раскладке рядов его таблицы (`TableRows`), той же, что у модели таблицы.
+    /// Ряд шапки — по раскладке рядов его таблицы (`TableRows`).
     private static func isTableHeadRow(_ element: Element) -> Bool {
         guard TableMarkup.part(tag: element.tagName()) == .row,
               let table = TableMarkup.table(around: element),

@@ -121,7 +121,7 @@ struct BookDetailView: View {
         if let added = book.dateAdded {
             parts.append(DateFormat.dayMonthYear.string(from: added))
         }
-        if let written = info?.dateWritten, !written.isEmpty {
+        if let written = info?.dateWritten {
             parts.append("написано \(written)")
         }
         return parts.joined(separator: " · ")
@@ -211,7 +211,7 @@ struct BookDetailView: View {
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-        } else if let a = info?.annotation, !a.isEmpty {
+        } else if let a = info?.annotation {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(annotationParagraphs(a), id: \.self) { p in
                     Text(p)

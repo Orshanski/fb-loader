@@ -1,7 +1,7 @@
-// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/TableRows.swift.
+// Копия ReaderEngine 1945ca1: Sources/PoemMarkup/TableRows.swift; у ряда убраны group, groupID и inFooter — их в копии
+// никто не спрашивает.
 
-/// Ряды и ячейки таблицы — одна раскладка для разметки книги и для дерева со стилями: ряды и их группы, сквозь
-/// обёртки, без вложенных таблиц и подписи. Подряд идущие ряды без группы — одна общая группа. Ячейки и прочее
+/// Ряды и ячейки таблицы в разметке книги: ряды сквозь обёртки, без вложенных таблиц и подписи. Ячейки и прочее
 /// содержимое без своего ряда — безымянный ряд, содержимое ряда, которое не ячейка, — безымянная ячейка
 /// (CSS 2.1, 17.2.1). html.spec.whatwg.org/multipage/tables.html — «Forming a table».
 nonisolated public enum TableRows {
@@ -9,12 +9,9 @@ nonisolated public enum TableRows {
         /// nil — безымянный ряд.
         public let row: Node?
         public let cells: [Cell<Node>]
-        public let group: Node?
         public let groupPart: TablePart?
-        public let groupID: Int
-        /// Ряд в шапке и в подвале таблицы.
+        /// Ряд в шапке таблицы.
         public var inHeader: Bool { groupPart == .headerGroup }
-        public var inFooter: Bool { groupPart == .footerGroup }
     }
 
     public enum Cell<Node> {
@@ -29,8 +26,6 @@ nonisolated public enum TableRows {
         in nodes: [Node], part: (Node) -> TablePart?, children: (Node) -> [Node], hasContent: (Node) -> Bool
     ) -> [Row<Node>] {
         var rows: [Row<Node>] = []
-        var lastGroupID = -1
-        var looseRowsOpen = false
         var anonymous: [Node] = []
         func cells(of content: [Node]) -> [Cell<Node>] {
             var cells: [Cell<Node>] = []
@@ -47,13 +42,8 @@ nonisolated public enum TableRows {
             closeLoose()
             return cells
         }
-        func add(row: Node?, content: [Node], group: (node: Node, part: TablePart, id: Int)?) {
-            if let group {
-                rows.append(Row(row: row, cells: cells(of: content), group: group.node, groupPart: group.part, groupID: group.id))
-            } else {
-                if !looseRowsOpen { lastGroupID += 1; looseRowsOpen = true }
-                rows.append(Row(row: row, cells: cells(of: content), group: nil, groupPart: nil, groupID: lastGroupID))
-            }
+        func add(row: Node?, content: [Node], group: TablePart?) {
+            rows.append(Row(row: row, cells: cells(of: content), groupPart: group))
         }
         func holdsRows(_ node: Node) -> Bool {
             children(node).contains { child in
@@ -64,7 +54,7 @@ nonisolated public enum TableRows {
                 }
             }
         }
-        func walk(_ nodes: [Node], group: (node: Node, part: TablePart, id: Int)?) {
+        func walk(_ nodes: [Node], group: TablePart?) {
             func closeAnonymous() {
                 guard !anonymous.isEmpty else { return }
                 add(row: nil, content: anonymous, group: group)
@@ -81,9 +71,7 @@ nonisolated public enum TableRows {
                     closeAnonymous()
                 case let rowGroup?:
                     closeAnonymous()
-                    lastGroupID += 1
-                    looseRowsOpen = false
-                    walk(children(node), group: (node, rowGroup, lastGroupID))
+                    walk(children(node), group: rowGroup)
                 case nil:
                     if !anonymous.isEmpty {
                         anonymous.append(node)
