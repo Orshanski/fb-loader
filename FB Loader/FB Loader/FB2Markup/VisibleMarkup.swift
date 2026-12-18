@@ -1,5 +1,6 @@
 // Копия ReaderEngine 1945ca1: Sources/PoemMarkup/VisibleMarkup.swift; убраны pictureTagNames, boldTags, italicTags,
-// hasNoGlyph, isInImageWrapper, soleImage — их в копии никто не спрашивает.
+// hasNoGlyph, isInImageWrapper, soleImage, адрес картинки (pictureAddress, imageAddress, embeddedImage,
+// isImageWrapper, списки атрибутов адреса) — их в копии никто не спрашивает.
 import Foundation
 import SwiftSoup
 
@@ -43,11 +44,6 @@ nonisolated public enum VisibleMarkup {
     /// Картинки книги: svg — тоже картинка, рисуется она вложенной картинкой.
     private static let pictureTags = imageTags.union(["svg"])
     private static let visibleWithoutText = pictureTags.union(["hr"])
-
-    /// Атрибуты адреса картинки по порядку: первый непустой — адрес.
-    public static let imageAddressAttributes = ["src"] + drawingImageAddressAttributes
-    /// То же у картинки внутри рисунка SVG: src там не адрес.
-    public static let drawingImageAddressAttributes = ["xlink:href", "href"]
 
     /// Строка без видимых знаков.
     public static func isBlank(text: String) -> Bool {
@@ -208,35 +204,6 @@ nonisolated public enum VisibleMarkup {
         imageTags.contains(tag.lowercased())
     }
 
-    /// Картинка-обёртка, которую вёрстка рисует вложенной картинкой: svg.
-    public static func isImageWrapper(tag: String) -> Bool {
-        isPicture(tag: tag) && !isImage(tag: tag)
-    }
-
-    /// Картинка, которой целиком рисуется обёртка (svg); nil — обёртка рисует что-то ещё или картинки в ней нет.
-    public static func embeddedImage(in wrapper: Element) -> Element? {
-        let inner = ((try? wrapper.getAllElements().array()) ?? []).filter { $0 !== wrapper }
-        let images = inner.filter { isImage(tag: $0.tagName()) }
-        guard images.count == 1,
-              inner.allSatisfy({ isImage(tag: $0.tagName()) || partsAroundImage.contains($0.tagName().lowercased()) })
-        else { return nil }
-        return images[0]
-    }
-
-    private static let partsAroundImage: Set<String> = ["g", "title", "desc", "metadata"]
-
-    /// Адрес картинки по её атрибутам; nil — адреса нет.
-    public static func imageAddress(in attributes: [String: String]) -> String? {
-        imageAddress { attributes[$0] }
-    }
-
-    private static func imageAddress(_ value: (_ attribute: String) -> String?) -> String? {
-        for attribute in imageAddressAttributes {
-            if let address = value(attribute), !address.isEmpty { return address }
-        }
-        return nil
-    }
-
     public static func containsPicture(_ element: Element) -> Bool {
         if isPicture(element) { return true }
         return element.children().array().contains(where: containsPicture)
@@ -256,13 +223,6 @@ nonisolated public enum VisibleMarkup {
 
     public static func isPictureOnly(containsPicture: Bool, hasText: Bool) -> Bool {
         containsPicture && !hasText
-    }
-
-    /// Адрес картинки, как он стоит в книге: у обёртки — адрес вложенной картинки; без адреса — пустая строка.
-    public static func pictureAddress(_ element: Element) -> String {
-        let image = isImage(tag: element.tagName()) ? element : embeddedImage(in: element)
-        guard let image else { return "" }
-        return imageAddress { try? image.attr($0) } ?? ""
     }
 
     /// Картинки книги внутри элемента в порядке чтения, сам элемент — тоже; картинка внутри обёртки — часть обёртки.
